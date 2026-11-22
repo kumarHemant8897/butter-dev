@@ -187,6 +187,7 @@ private fun Header(state: SongListUiState, actions: SongListActions) {
             SongListType.GENRE -> R.string.music_eyebrow_genre
             SongListType.ARTIST -> R.string.music_eyebrow_artist
             SongListType.PLAYLIST -> if (state.isPublic) R.string.music_eyebrow_playlist else R.string.music_eyebrow_playlist_private
+            SongListType.MIX -> R.string.music_eyebrow_mix
         },
     )
     val songCount = state.songs.size

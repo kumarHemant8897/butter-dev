@@ -17,7 +17,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.yourcompany.musicsocial.core.designsystem.component.Artwork
+import com.yourcompany.musicsocial.core.domain.model.Mix
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -91,6 +97,7 @@ internal fun HomeRoute(
             onRetryChart = viewModel::onRetryChart,
             onOpenUrl = uriHandler::openUri,
             onOpenChart = { title -> onOpenSongList(SongListRoute(kind = SongListKind.CHART, title = title)) },
+            onOpenMix = { mix -> onOpenSongList(SongListRoute(kind = SongListKind.MIX, title = mix.title, id = mix.id)) },
         ),
     )
 }
@@ -103,6 +110,7 @@ internal data class HomeActions(
     val onOpenUrl: (String) -> Unit = {},
     /** Opens the whole chart; the argument is the list title. */
     val onOpenChart: (String) -> Unit = {},
+    val onOpenMix: (Mix) -> Unit = {},
 )
 
 /** Stateless and previewable: everything it shows comes from [state]. */
@@ -151,6 +159,19 @@ internal fun HomeScreen(
         }
 
         chartSections(state, actions)
+        mixSection(state.mixes, actions)
+
+        val hasPreviews = state.mixes.isNotEmpty() || (state.chart as? ChartState.Content)?.songs?.isNotEmpty() == true
+        if (hasPreviews) {
+            item(key = "credit") {
+                Text(
+                    stringResource(R.string.home_preview_credit),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ButterTheme.colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),
+                )
+            }
+        }
     }
 }
 
@@ -224,14 +245,59 @@ private fun LazyListScope.chartSections(state: HomeUiState, actions: HomeActions
                     }
                 }
             }
-            item(key = "credit") {
-                Text(
-                    stringResource(R.string.home_preview_credit),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ButterTheme.colors.textSecondary,
-                    modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),
-                )
-            }
+        }
+    }
+}
+
+/** Themed mixes as a row you swipe sideways. Hidden when there are none (loading or offline). */
+private fun LazyListScope.mixSection(mixes: List<Mix>, actions: HomeActions) {
+    if (mixes.isEmpty()) return
+    item(key = "mixes-title") { SectionHeader(stringResource(R.string.home_section_mixes)) }
+    item(key = "mixes") {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            items(mixes, key = { "mix-${it.id}" }) { mix -> MixCard(mix, onClick = { actions.onOpenMix(mix) }) }
+        }
+    }
+}
+
+/** Square cover with the mix name on it, tagline underneath. */
+@Composable
+private fun MixCard(mix: Mix, onClick: () -> Unit) {
+    val label = stringResource(R.string.home_open_mix, mix.title)
+    Column(
+        Modifier
+            .width(CARD_WIDTH)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+    ) {
+        Box(Modifier.size(CARD_WIDTH).clip(AppShapes.Card)) {
+            Artwork(
+                imageUrl = mix.artworkUrl,
+                contentDescription = null,
+                shape = AppShapes.Card,
+                tint = ArtworkTint.forKey(mix.id),
+                modifier = Modifier.fillMaxSize(),
+                fallbackIcon = null,
+            )
+            // Darkens the lower half so the name is readable on any cover.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f))),
+            )
+            Text(
+                mix.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                maxLines = 2,
+                modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.md),
+            )
+        }
+        mix.tagline?.let {
+            Spacer(Modifier.height(Spacing.sm))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = ButterTheme.colors.textSecondary, maxLines = 2)
         }
     }
 }

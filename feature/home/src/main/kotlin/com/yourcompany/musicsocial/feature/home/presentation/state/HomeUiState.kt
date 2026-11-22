@@ -1,6 +1,7 @@
 package com.yourcompany.musicsocial.feature.home.presentation.state
 
 import androidx.compose.runtime.Immutable
+import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.result.AppError
 
@@ -19,6 +20,8 @@ data class HomeUiState(
     /** Id of the song loaded in the player, to highlight its row and show pause. */
     val activeSongId: String? = null,
     val isActiveSongPlaying: Boolean = false,
+    /** Themed mixes (Road trip, Gym ...). Empty while loading or when they could not be loaded: the row is then hidden. */
+    val mixes: List<Mix> = emptyList(),
 )
 
 sealed interface ChartState {

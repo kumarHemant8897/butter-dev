@@ -66,8 +66,13 @@ import com.yourcompany.musicsocial.core.domain.playback.PlaybackState
 import com.yourcompany.musicsocial.core.domain.playback.RepeatMode
 import com.yourcompany.musicsocial.core.ui.error.toErrorCopy
 import com.yourcompany.musicsocial.core.ui.format.formatDuration
+import com.yourcompany.musicsocial.core.designsystem.component.RowAction
+import com.yourcompany.musicsocial.core.designsystem.component.SongRow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.heading
 import com.yourcompany.musicsocial.feature.player.R
 import com.yourcompany.musicsocial.feature.player.presentation.viewmodel.PlayerViewModel
+import com.yourcompany.musicsocial.feature.player.presentation.viewmodel.SimilarUi
 
 @Composable
 internal fun PlayerRoute(contentPadding: PaddingValues, viewModel: PlayerViewModel = hiltViewModel()) {
@@ -105,9 +110,12 @@ internal fun PlayerRoute(contentPadding: PaddingValues, viewModel: PlayerViewMod
         }
     }
 
+    val similar by viewModel.similar.collectAsStateWithLifecycle()
+
     PlayerScreen(
         state = state,
         contentPadding = contentPadding,
+        similar = similar,
         library = PlayerLibraryState(
             isLiked = songId != null && songId in librarySongIds[LibraryKind.LIKED].orEmpty(),
             isSaved = songId != null && songId in librarySongIds[LibraryKind.SAVED].orEmpty(),
@@ -127,6 +135,9 @@ internal fun PlayerRoute(contentPadding: PaddingValues, viewModel: PlayerViewMod
             onCycleRepeat = viewModel::onCycleRepeat,
             onSeek = viewModel::onSeek,
             onOpenUrl = uriHandler::openUri,
+            onSimilarSongClick = viewModel::onSimilarSongClick,
+            onPlayAllSimilar = viewModel::onPlayAllSimilar,
+            onRetrySimilar = viewModel::onRetrySimilar,
         ),
     )
 }
@@ -145,6 +156,9 @@ internal data class PlayerActions(
     val onToggleSave: () -> Unit = {},
     val onAddToPlaylist: () -> Unit = {},
     val onShare: () -> Unit = {},
+    val onSimilarSongClick: (Int) -> Unit = {},
+    val onPlayAllSimilar: () -> Unit = {},
+    val onRetrySimilar: () -> Unit = {},
 )
 
 /** Whether the loaded song is in the user's liked and saved lists. */
@@ -165,6 +179,7 @@ internal fun PlayerScreen(
     actions: PlayerActions,
     modifier: Modifier = Modifier,
     library: PlayerLibraryState = PlayerLibraryState(),
+    similar: SimilarUi = SimilarUi.Hidden,
 ) {
     val song = state.song
     if (song == null) {
@@ -300,8 +315,94 @@ internal fun PlayerScreen(
 
         Spacer(Modifier.height(Spacing.lg))
         FullSongCard(song, actions.onOpenUrl)
+
+        SimilarSection(similar, actions)
         Spacer(Modifier.height(Spacing.xl))
     }
+}
+
+/** "More like this": songs of the same genre and artist, below everything else on the Player. */
+@Composable
+private fun SimilarSection(similar: SimilarUi, actions: PlayerActions) {
+    if (similar is SimilarUi.Hidden) return
+    Spacer(Modifier.height(Spacing.sectionGap))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.player_similar_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (similar is SimilarUi.Content && similar.similar.songs.isNotEmpty()) {
+            SecondaryButton(
+                text = stringResource(R.string.player_similar_play_all),
+                onClick = actions.onPlayAllSimilar,
+                leadingIcon = AppIcons.Play,
+                size = ButtonSize.Compact,
+            )
+        }
+    }
+    when (similar) {
+        SimilarUi.Hidden -> Unit
+        SimilarUi.Loading -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.5.dp)
+        }
+        is SimilarUi.Error -> Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(
+                stringResource(similar.error.toErrorCopy().message),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            SecondaryButton(stringResource(R.string.player_similar_retry), onClick = actions.onRetrySimilar, size = ButtonSize.Compact)
+        }
+        is SimilarUi.Content -> {
+            val data = similar.similar
+            val genre = data.genre
+            val artistName = data.artistName
+            val subtitle = when {
+                genre != null && artistName != null -> stringResource(R.string.player_similar_genre_and_artist, genre, artistName)
+                genre != null -> stringResource(R.string.player_similar_genre, genre)
+                artistName != null -> stringResource(R.string.player_similar_artist, artistName)
+                else -> null
+            }
+            Text(
+                subtitle ?: stringResource(R.string.player_similar_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = ButterTheme.colors.textSecondary,
+                modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.sm),
+            )
+            // Rows bring their own side padding, so they span the full width like everywhere else.
+            Column(Modifier.bleedHorizontal(Spacing.screenHorizontal)) {
+                data.songs.forEachIndexed { index, item ->
+                    SongRow(
+                        title = item.title,
+                        subtitle = item.artistNames,
+                        artworkUrl = item.artworkUrl,
+                        tint = ArtworkTint.forKey(item.id),
+                        onClick = { actions.onSimilarSongClick(index) },
+                        action = RowAction(
+                            icon = AppIcons.Play,
+                            contentDescription = stringResource(R.string.player_similar_play, item.title),
+                            tint = MaterialTheme.colorScheme.primary,
+                            onClick = { actions.onSimilarSongClick(index) },
+                        ),
+                        // Apple's terms: a link to the song in Apple Music next to every preview.
+                        secondaryAction = item.externalUrl?.let { url ->
+                            RowAction(AppIcons.ArrowUpRight, stringResource(R.string.player_similar_open, item.title), onClick = { actions.onOpenUrl(url) })
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Lets a child ignore the parent's [amount] of horizontal padding on both sides. */
+private fun Modifier.bleedHorizontal(amount: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val extra = (amount * 2).roundToPx()
+    val placeable = measurable.measure(
+        constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra),
+    )
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
 /** Previews are for promoting the song: a link to it in Apple Music and the provider credit sit with the player. */

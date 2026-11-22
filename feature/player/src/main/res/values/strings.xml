@@ -28,4 +28,14 @@
     <string name="player_full_song_title">Want the full song?</string>
     <string name="player_credit">Preview provided courtesy of iTunes. The full song is in Apple Music.</string>
     <string name="player_open_apple_music">Open in Apple Music</string>
+
+    <string name="player_similar_title">More like this</string>
+    <string name="player_similar_genre_and_artist">Top %1$s songs in India, and more from %2$s</string>
+    <string name="player_similar_genre">Top %1$s songs in India right now</string>
+    <string name="player_similar_artist">More from %1$s</string>
+    <string name="player_similar_empty">No similar songs found for this one.</string>
+    <string name="player_similar_retry">Try again</string>
+    <string name="player_similar_play_all">Play all</string>
+    <string name="player_similar_play">Play a preview of %1$s</string>
+    <string name="player_similar_open">Open %1$s in Apple Music</string>
 </resources>

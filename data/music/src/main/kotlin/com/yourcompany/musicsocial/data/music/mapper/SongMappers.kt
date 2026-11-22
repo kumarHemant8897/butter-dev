@@ -5,6 +5,7 @@ import com.yourcompany.musicsocial.core.database.entity.CachedSongEntity
 import com.yourcompany.musicsocial.core.domain.model.Artist
 import com.yourcompany.musicsocial.core.domain.model.CatalogRef
 import com.yourcompany.musicsocial.core.domain.model.Song
+import com.yourcompany.musicsocial.data.music.datasource.MixSongDto
 import com.yourcompany.musicsocial.data.music.datasource.SongDto
 
 internal fun SongDto.toDomain(): Song = Song(
@@ -17,6 +18,7 @@ internal fun SongDto.toDomain(): Song = Song(
     previewUrl = previewUrl,
     externalUrl = externalUrl,
     catalogRef = catalogRefOf(catalogProvider, catalogExternalId),
+    genre = genre,
 )
 
 internal fun CachedSongEntity.toDomain(): Song = Song(
@@ -48,3 +50,19 @@ internal fun Song.toEntity(cachedAtEpochMs: Long): CachedSongEntity = CachedSong
 
 private fun catalogRefOf(provider: String?, externalId: String?): CatalogRef? =
     if (provider != null && externalId != null) CatalogRef(provider, externalId) else null
+
+/**
+ * A hand-picked mix song. Rows hold display data only; the player looks up the preview at play time.
+ * The artist line is display text ("A & B"), so it becomes one display artist.
+ */
+internal fun MixSongDto.toSong(): Song = Song(
+    id = songId,
+    title = title,
+    artists = listOf(Artist(id = "stored:$songId", name = artistNames, imageUrl = null)),
+    albumTitle = albumTitle,
+    artworkUrl = artworkUrl,
+    durationMs = durationMs,
+    previewUrl = null,
+    externalUrl = externalUrl,
+    catalogRef = songId.substringBefore(':', "").takeIf { it.isNotEmpty() }?.let { CatalogRef(it, songId.substringAfter(':')) },
+)

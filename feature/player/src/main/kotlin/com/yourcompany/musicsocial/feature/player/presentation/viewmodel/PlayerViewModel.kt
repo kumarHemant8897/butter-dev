@@ -12,15 +12,29 @@ import com.yourcompany.musicsocial.core.domain.repository.ChatRepository
 import java.util.UUID
 import com.yourcompany.musicsocial.core.domain.repository.LibraryRepository
 import com.yourcompany.musicsocial.core.domain.repository.PlaylistRepository
+import com.yourcompany.musicsocial.core.domain.model.SimilarSongs
+import com.yourcompany.musicsocial.core.domain.repository.MusicRepository
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** Songs shown under the player. */
+private const val SIMILAR_LIMIT = 20
 
 /** The "Add to playlist" flow on the Player. [playlists] null while loading. */
 data class AddToPlaylistUi(
@@ -41,6 +55,18 @@ data class ShareUi(
     val conversations: List<ConversationSummary>? = null,
 )
 
+/** "More like this" under the player. */
+sealed interface SimilarUi {
+    /** Nothing is playing. */
+    data object Hidden : SimilarUi
+
+    data object Loading : SimilarUi
+
+    data class Content(val similar: SimilarSongs) : SimilarUi
+
+    data class Error(val error: AppError) : SimilarUi
+}
+
 /**
  * Mirrors [PlaybackController] and forwards taps to it. The heart and save buttons write to the
  * user's library, which approved followers see on their profile.
@@ -51,8 +77,54 @@ class PlayerViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val playlists: PlaylistRepository,
     private val chats: ChatRepository,
+    private val music: MusicRepository,
 ) : ViewModel() {
     val state: StateFlow<PlaybackState> = playback.state
+
+    private val similarRetries = MutableStateFlow(0)
+
+    /** Last list shown, kept while the next song's list loads. */
+    @Volatile private var lastSimilar: SimilarUi.Content? = null
+
+    /**
+     * Songs like the one loaded. Reloaded when the song changes (by id: position updates do not
+     * count) and only while the Player is on screen, which keeps catalogue requests low.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val similar: StateFlow<SimilarUi> = combine(
+        playback.state.map { it.song }.distinctUntilChangedBy { it?.id },
+        similarRetries,
+    ) { song, _ -> song }
+        .flatMapLatest { song ->
+            if (song == null) {
+                flowOf<SimilarUi>(SimilarUi.Hidden)
+            } else {
+                flow<SimilarUi> {
+                    // Previews move on every 30 seconds: keep the current list on screen while the next
+                    // one loads, so it does not blink or jump under the user's finger.
+                    if (lastSimilar == null) emit(SimilarUi.Loading)
+                    when (val result = music.getSimilarSongs(song, SIMILAR_LIMIT)) {
+                        is AppResult.Success -> SimilarUi.Content(result.data).also { lastSimilar = it }.let { emit(it) }
+                        // A failed refresh keeps the list that is showing; only a first load shows the error.
+                        is AppResult.Failure -> emit(lastSimilar ?: SimilarUi.Error(result.error))
+                    }
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SimilarUi.Hidden)
+
+    fun onRetrySimilar() {
+        similarRetries.value++
+    }
+
+    /** Plays the similar list from [index]; the list then follows the new song. */
+    fun onSimilarSongClick(index: Int) {
+        val songs = (similar.value as? SimilarUi.Content)?.similar?.songs ?: return
+        if (index !in songs.indices) return
+        playback.play(songs, index)
+    }
+
+    fun onPlayAllSimilar() = onSimilarSongClick(0)
 
     /** The signed-in user's liked and saved song ids. */
     val librarySongIds: StateFlow<Map<LibraryKind, Set<String>>> = library.mySongIds

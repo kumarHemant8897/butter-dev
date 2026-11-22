@@ -192,6 +192,7 @@ internal class ItunesMusicRemoteDataSource @Inject constructor(
 
         /** The chart feed offers 10, 25, 50 or 100 entries; 25 keeps the lookup URL short. */
         const val MAX_CHART = 25
+        private const val MAX_GENRE_LENGTH = 60
         private const val CHART_TIMEOUT_SECONDS = 8L
         private const val PRIMARY_CHART_TIMEOUT_SECONDS = 4L
         const val STOREFRONT = "IN"
@@ -239,6 +240,7 @@ internal class ItunesMusicRemoteDataSource @Inject constructor(
                 catalogProvider = "itunes",
                 catalogExternalId = id.toString(),
                 songArtists = listOf(SongArtistDto(position = 1, artist = ArtistDto(id = "$ARTIST_ID_PREFIX${artistId ?: id}", name = artist))),
+                genre = genre?.takeIf { it.isNotBlank() }?.take(MAX_GENRE_LENGTH),
             )
         }
 

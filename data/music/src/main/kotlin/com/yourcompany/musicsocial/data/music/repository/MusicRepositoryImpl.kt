@@ -14,11 +14,20 @@ import com.yourcompany.musicsocial.core.domain.repository.MusicRepository
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import com.yourcompany.musicsocial.core.domain.result.map
+import com.yourcompany.musicsocial.core.domain.model.Mix
+import com.yourcompany.musicsocial.core.domain.model.MixDetail
+import com.yourcompany.musicsocial.core.domain.model.SimilarSongs
+import com.yourcompany.musicsocial.data.music.datasource.ItunesGenres
+import com.yourcompany.musicsocial.data.music.datasource.MixRemoteDataSource
 import com.yourcompany.musicsocial.data.music.datasource.MusicRemoteDataSource
 import com.yourcompany.musicsocial.data.music.mapper.toDomain
 import com.yourcompany.musicsocial.data.music.mapper.toEntity
+import com.yourcompany.musicsocial.data.music.mapper.toSong
 import java.time.Clock
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -35,6 +44,7 @@ import kotlin.coroutines.cancellation.CancellationException
 @Singleton
 internal class MusicRepositoryImpl @Inject constructor(
     private val remote: MusicRemoteDataSource,
+    private val mixRemote: MixRemoteDataSource,
     private val songDao: SongDao,
     private val clock: Clock,
     private val logger: AppLogger,
@@ -98,18 +108,155 @@ internal class MusicRepositoryImpl @Inject constructor(
         if (clock.millis() - fetchedAt < CHART_TTL.toMillis() && songs.size >= limit) songs.take(limit) else null
     }
 
-    /** Genre charts by genre, with fetch time. Same TTL as the main chart. */
-    private val genreCharts = java.util.concurrent.ConcurrentHashMap<ChartGenre, Pair<Long, List<Song>>>()
+    /** Genre charts by provider genre id, with fetch time. Same TTL as the main chart. */
+    private val genreCharts = ConcurrentHashMap<String, Pair<Long, List<Song>>>()
 
-    override suspend fun getGenreChart(genre: ChartGenre, limit: Int): AppResult<List<Song>> {
-        genreCharts[genre]?.let { (fetchedAt, songs) ->
-            if (clock.millis() - fetchedAt < CHART_TTL.toMillis() && songs.size >= limit) return AppResult.Success(songs.take(limit))
+    override suspend fun getGenreChart(genre: ChartGenre, limit: Int): AppResult<List<Song>> = genreChart(genre.id, limit)
+
+    /** Every chart is 25 songs; asking for all of them lets one download serve every caller. */
+    private suspend fun genreChart(genreId: String, limit: Int): AppResult<List<Song>> {
+        genreCharts[genreId]?.let { (fetchedAt, songs) ->
+            if (clock.millis() - fetchedAt < CHART_TTL.toMillis()) return AppResult.Success(songs.take(limit))
         }
-        return remote.getGenreChart(genre.id, limit).map { dtos ->
+        return remote.getGenreChart(genreId, GENRE_CHART_SIZE).map { dtos ->
             val songs = dtos.map { it.toDomain() }
             writeCache(songs)
-            if (songs.isNotEmpty()) genreCharts[genre] = clock.millis() to songs
-            songs
+            if (songs.isNotEmpty()) genreCharts[genreId] = clock.millis() to songs
+            songs.take(limit)
+        }
+    }
+
+    // ---- similar songs ---------------------------------------------------------------------------
+
+    /** Results by song id: the Player asks again each time it is opened, and songs repeat. */
+    private val similarCache = ConcurrentHashMap<String, Pair<Long, SimilarSongs>>()
+
+    /**
+     * The India chart of the song's genre, with a few of the artist's popular songs mixed in
+     * (one after every [GENRE_RUN] chart songs). Songs from playlists or the library carry no genre
+     * or real artist id, so those are looked up first. Fails only when neither source gave anything.
+     */
+    override suspend fun getSimilarSongs(song: Song, limit: Int): AppResult<SimilarSongs> {
+        similarCache[song.id]?.let { (fetchedAt, cached) ->
+            if (clock.millis() - fetchedAt < CHART_TTL.toMillis()) return AppResult.Success(cached.take(limit))
+        }
+        val known = if (song.genre == null || song.artists.firstOrNull()?.id?.startsWith(ARTIST_ID_PREFIX) != true) {
+            (remote.getSong(song.id) as? AppResult.Success)?.data?.toDomain() ?: song
+        } else {
+            song
+        }
+        val genreId = ItunesGenres.idFor(known.genre)
+        val artist = known.artists.firstOrNull()?.takeIf { it.id.startsWith(ARTIST_ID_PREFIX) }
+
+        val (genreResult, artistResult) = coroutineScope {
+            val genreSongs = async { genreId?.let { genreChart(it, GENRE_CHART_SIZE) } }
+            val artistSongs = async { artist?.let { remote.getArtistWithSongs(it.id, ARTIST_SIMILAR_FETCH) } }
+            genreSongs.await() to artistSongs.await()
+        }
+
+        val genreSongs = (genreResult as? AppResult.Success)?.data.orEmpty()
+        val artistSongs = (artistResult as? AppResult.Success)?.data?.second.orEmpty().map { it.toDomain() }
+        if (genreSongs.isEmpty() && artistSongs.isEmpty()) {
+            val error = (genreResult as? AppResult.Failure)?.error ?: (artistResult as? AppResult.Failure)?.error
+            return if (error != null) AppResult.Failure(error) else AppResult.Success(SimilarSongs(known.genre, null, emptyList()))
+        }
+        writeCache(artistSongs)
+
+        val same = SongKey.of(known)
+        // Charts file some devotional tracks and instrumentals under pop genres; they only fit
+        // when the playing song is one of those too.
+        val keepOffTheme = ItunesGenres.isOffTheme(known.title)
+        val fromGenre = genreSongs.filterNot { SongKey.of(it) == same || (!keepOffTheme && ItunesGenres.isOffTheme(it.title)) }
+        val fromArtist = artistSongs.filterNot { SongKey.of(it) == same }.take(ARTIST_SIMILAR_MAX)
+        val mixed = buildList {
+            val chart = fromGenre.iterator()
+            val more = fromArtist.iterator()
+            while (chart.hasNext() || more.hasNext()) {
+                repeat(GENRE_RUN) { if (chart.hasNext()) add(chart.next()) }
+                if (more.hasNext()) add(more.next())
+            }
+        }.distinctBy { SongKey.of(it) }.take(SIMILAR_MAX)
+
+        val result = SimilarSongs(
+            genre = known.genre.takeIf { fromGenre.isNotEmpty() },
+            // iTunes names the whole credit ("Karan Aujla & MXRCI"); the songs come from the lead artist.
+            artistName = artist?.name?.substringBefore(" & ")?.substringBefore(", ")?.trim()?.takeIf { fromArtist.isNotEmpty() },
+            songs = mixed,
+        )
+        if (similarCache.size > SIMILAR_CACHE_MAX) similarCache.clear()
+        similarCache[song.id] = clock.millis() to result
+        return AppResult.Success(result.take(limit))
+    }
+
+    private fun SimilarSongs.take(limit: Int) = copy(songs = songs.take(limit))
+
+    // ---- themed mixes ------------------------------------------------------------------------------
+
+    @Volatile private var mixes: Pair<Long, List<Mix>>? = null
+
+    override suspend fun getMixes(): AppResult<List<Mix>> {
+        mixes?.let { (fetchedAt, cached) -> if (clock.millis() - fetchedAt < CHART_TTL.toMillis()) return AppResult.Success(cached) }
+        return when (val rows = mixRemote.getMixes()) {
+            is AppResult.Failure -> rows
+            is AppResult.Success -> {
+                // A missing cover is only cosmetic: the card falls back to its gradient.
+                val covers = (mixRemote.getCoverSongs() as? AppResult.Success)?.data.orEmpty()
+                    .sortedBy { it.position }
+                    .groupBy { it.mixId }
+                    .mapValues { (_, songs) -> songs.firstNotNullOfOrNull { it.artworkUrl } }
+                val list = rows.data.map { Mix(it.id, it.title, it.tagline, covers[it.id]) }
+                if (list.isNotEmpty()) mixes = clock.millis() to list
+                AppResult.Success(list)
+            }
+        }
+    }
+
+    /**
+     * The hand-picked songs in order, then the current India charts of the mix's fallback genres,
+     * taken in turns so no single chart dominates. Chart songs repeat neither a hand-picked song nor
+     * each other, and genres that rarely fit a mood (devotional, ringtones) are left out.
+     */
+    override suspend fun getMix(mixId: String, limit: Int): AppResult<MixDetail> {
+        val mixResult = mixRemote.getMix(mixId)
+        val row = when (mixResult) {
+            is AppResult.Failure -> return mixResult
+            is AppResult.Success -> mixResult.data ?: return AppResult.Failure(AppError.NotFound)
+        }
+        val picked = when (val songs = mixRemote.getSongs(mixId)) {
+            is AppResult.Failure -> return songs
+            is AppResult.Success -> songs.data.map { it.toSong() }
+        }
+        val charts = coroutineScope {
+            row.fallbackGenreIds.take(MAX_FALLBACK_GENRES).map { id -> async { genreChart(id, GENRE_CHART_SIZE) } }.map { it.await() }
+        }.mapNotNull { (it as? AppResult.Success)?.data }
+            .map { songs -> songs.filter { ItunesGenres.fitsMix(it.title, it.genre) } }
+
+        val seen = picked.mapTo(HashSet()) { SongKey.of(it) }
+        val topUp = buildList {
+            val iterators = charts.map { it.iterator() }
+            while (iterators.any { it.hasNext() }) {
+                iterators.forEach { iterator ->
+                    while (iterator.hasNext()) {
+                        val next = iterator.next()
+                        if (seen.add(SongKey.of(next))) {
+                            add(next)
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        val mix = Mix(row.id, row.title, row.tagline, picked.firstNotNullOfOrNull { it.artworkUrl })
+        return AppResult.Success(MixDetail(mix, (picked + topUp).take(limit)))
+    }
+
+    /** Same song in another release (single, album, film soundtrack): same title start and lead artist. */
+    private data class SongKey(val title: String, val artist: String) {
+        companion object {
+            fun of(song: Song) = SongKey(
+                title = song.title.substringBefore(" (").substringBefore(" - ").trim().lowercase(),
+                artist = song.artists.firstOrNull()?.name?.substringBefore(",")?.substringBefore(" & ")?.trim()?.lowercase().orEmpty(),
+            )
         }
     }
 
@@ -198,5 +345,17 @@ internal class MusicRepositoryImpl @Inject constructor(
         const val MAX_SEARCH_RESULTS = 200
         const val CHART_FOR_ARTISTS = 25
         const val ARTIST_SONG_LIMIT = 50
+
+        /** The genre chart feed has 25 songs. */
+        const val GENRE_CHART_SIZE = 25
+        private const val ARTIST_ID_PREFIX = "itunes-artist:"
+
+        /** Similar songs: chart songs in runs of [GENRE_RUN], then one by the same artist, at most [ARTIST_SIMILAR_MAX] of those. */
+        const val GENRE_RUN = 3
+        const val ARTIST_SIMILAR_MAX = 5
+        private const val ARTIST_SIMILAR_FETCH = 12
+        const val SIMILAR_MAX = 25
+        private const val SIMILAR_CACHE_MAX = 60
+        private const val MAX_FALLBACK_GENRES = 3
     }
 }

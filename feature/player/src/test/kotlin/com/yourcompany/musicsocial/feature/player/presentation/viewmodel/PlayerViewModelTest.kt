@@ -24,7 +24,8 @@ class PlayerViewModelTest {
     // Lazy: created inside the test, after MainDispatcherRule has installed the test dispatcher.
     private val playlists = FakePlaylistRepository()
     private val chats = com.yourcompany.musicsocial.core.testing.fake.FakeChatRepository()
-    private val viewModel by lazy { PlayerViewModel(playback, library, playlists, chats) }
+    private val music = com.yourcompany.musicsocial.core.testing.fake.FakeMusicRepository()
+    private val viewModel by lazy { PlayerViewModel(playback, library, playlists, chats, music) }
 
     @Test
     fun `share lists my chats and sends the playing song into the one picked`() {

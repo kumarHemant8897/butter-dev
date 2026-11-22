@@ -3,6 +3,9 @@ package com.yourcompany.musicsocial.core.domain.repository
 import com.yourcompany.musicsocial.core.domain.model.ArtistDetail
 import com.yourcompany.musicsocial.core.domain.model.ArtistProfile
 import com.yourcompany.musicsocial.core.domain.model.ChartGenre
+import com.yourcompany.musicsocial.core.domain.model.Mix
+import com.yourcompany.musicsocial.core.domain.model.MixDetail
+import com.yourcompany.musicsocial.core.domain.model.SimilarSongs
 import com.yourcompany.musicsocial.core.domain.model.Page
 import com.yourcompany.musicsocial.core.domain.model.PageRequest
 import com.yourcompany.musicsocial.core.domain.model.Song
@@ -31,4 +34,13 @@ interface MusicRepository {
 
     /** [artistId] as found in [ArtistProfile.id] or [com.yourcompany.musicsocial.core.domain.model.Artist.id]. */
     suspend fun getArtist(artistId: String): AppResult<ArtistDetail>
+
+    /** Songs like [song] (same genre, same artist), without [song] itself; at most [limit]. */
+    suspend fun getSimilarSongs(song: Song, limit: Int): AppResult<SimilarSongs>
+
+    /** The themed mixes for Home, in display order. */
+    suspend fun getMixes(): AppResult<List<Mix>>
+
+    /** One mix and its songs (at most [limit]). */
+    suspend fun getMix(mixId: String, limit: Int): AppResult<MixDetail>
 }

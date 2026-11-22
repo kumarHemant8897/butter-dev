@@ -16,9 +16,37 @@ data class Song(
     val previewUrl: String?,
     val externalUrl: String?,
     val catalogRef: CatalogRef?,
+    /** The catalogue's genre name, e.g. "Punjabi Pop". Null when unknown (songs stored in lists, older cache rows). */
+    val genre: String? = null,
 ) {
     val artistNames: String get() = artists.joinToString(", ") { it.name }
 }
+
+/**
+ * Songs like one that is playing: the current India chart of its genre, mixed with a few more by
+ * the same artist. The catalogue has no recommendation data, so "similar" means same genre and artist.
+ */
+data class SimilarSongs(
+    /** Genre the list is based on, or null when only the artist's songs were found. */
+    val genre: String?,
+    /** Lead artist name when some of their songs are included. */
+    val artistName: String?,
+    val songs: List<Song>,
+)
+
+/** A themed mix on Home ("Road trip", "Late night"). [artworkUrl] is the art of its first song. */
+data class Mix(
+    val id: String,
+    val title: String,
+    val tagline: String?,
+    val artworkUrl: String?,
+)
+
+/** A mix with its songs: the hand-picked ones first, then current chart songs of matching genres. */
+data class MixDetail(
+    val mix: Mix,
+    val songs: List<Song>,
+)
 
 data class Artist(
     val id: String,

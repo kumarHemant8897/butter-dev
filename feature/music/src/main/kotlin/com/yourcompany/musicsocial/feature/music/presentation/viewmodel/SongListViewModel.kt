@@ -51,6 +51,7 @@ class SongListViewModel @Inject constructor(
                 SongListKind.ARTIST -> SongListType.ARTIST
                 SongListKind.GENRE -> SongListType.GENRE
                 SongListKind.PLAYLIST -> SongListType.PLAYLIST
+                SongListKind.MIX -> SongListType.MIX
                 else -> SongListType.CHART
             },
             title = savedStateHandle.get<String>(ARG_TITLE).orEmpty(),
@@ -113,6 +114,24 @@ class SongListViewModel @Inject constructor(
                 SongListType.PLAYLIST -> {
                     val playlistId = id
                     if (playlistId == null) showError(AppError.NotFound) else loadPlaylist(playlistId)
+                }
+                SongListType.MIX -> {
+                    val mixId = id
+                    if (mixId == null) {
+                        showError(AppError.NotFound)
+                    } else {
+                        when (val result = musicRepository.getMix(mixId, MIX_SIZE)) {
+                            is AppResult.Failure -> showError(result.error)
+                            is AppResult.Success -> _uiState.update {
+                                it.copy(
+                                    title = result.data.mix.title,
+                                    subtitle = result.data.mix.tagline,
+                                    artworkUrl = result.data.mix.artworkUrl ?: result.data.songs.firstNotNullOfOrNull { s -> s.artworkUrl },
+                                    content = SongListContent.Songs(result.data.songs),
+                                )
+                            }
+                        }
+                    }
                 }
                 SongListType.ARTIST -> {
                     val artistId = id
@@ -223,5 +242,8 @@ class SongListViewModel @Inject constructor(
 
         /** The chart feeds offer 25 songs; that is the whole list. */
         private const val LIST_SIZE = 25
+
+        /** Hand-picked songs plus chart top-ups; kept short so the hand-picked part is about half. */
+        private const val MIX_SIZE = 30
     }
 }

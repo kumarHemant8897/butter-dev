@@ -5,7 +5,7 @@ import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.result.AppError
 
 /** What kind of list is shown; decides the header copy. */
-enum class SongListType { CHART, GENRE, ARTIST, PLAYLIST }
+enum class SongListType { CHART, GENRE, ARTIST, PLAYLIST, MIX }
 
 @Immutable
 data class SongListUiState(

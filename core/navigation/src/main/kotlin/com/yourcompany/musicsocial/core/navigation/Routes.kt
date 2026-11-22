@@ -47,6 +47,9 @@ object SongListKind {
 
     /** A user playlist; [SongListRoute.id] is the playlist id. */
     const val PLAYLIST = "playlist"
+
+    /** A themed mix from Home ("Road trip"); [SongListRoute.id] is the mix id. */
+    const val MIX = "mix"
 }
 
 /** Someone else's profile. Top level: opened from Discover, people search, chats and requests. */

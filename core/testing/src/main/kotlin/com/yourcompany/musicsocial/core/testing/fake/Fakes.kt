@@ -4,6 +4,9 @@ import com.yourcompany.musicsocial.core.domain.model.ArtistDetail
 import com.yourcompany.musicsocial.core.domain.model.ArtistProfile
 import com.yourcompany.musicsocial.core.domain.model.AuthState
 import com.yourcompany.musicsocial.core.domain.model.ChartGenre
+import com.yourcompany.musicsocial.core.domain.model.Mix
+import com.yourcompany.musicsocial.core.domain.model.MixDetail
+import com.yourcompany.musicsocial.core.domain.model.SimilarSongs
 import com.yourcompany.musicsocial.core.domain.model.Page
 import com.yourcompany.musicsocial.core.domain.model.PageRequest
 import com.yourcompany.musicsocial.core.domain.model.ProfileUpdate
@@ -144,6 +147,29 @@ class FakeMusicRepository(var searchResults: List<Song> = emptyList()) : MusicRe
             ?: artists[artistId]?.let { AppResult.Success(it) }
             ?: AppResult.Failure(AppError.NotFound)
     }
+
+    /** Similar songs by the id of the song asked about. A missing entry gives an empty list. */
+    var similar: Map<String, SimilarSongs> = emptyMap()
+    val similarRequests = mutableListOf<String>()
+
+    override suspend fun getSimilarSongs(song: Song, limit: Int): AppResult<SimilarSongs> {
+        similarRequests += song.id
+        return failWith?.let { AppResult.Failure(it) }
+            ?: AppResult.Success(similar[song.id]?.let { it.copy(songs = it.songs.take(limit)) } ?: SimilarSongs(null, null, emptyList()))
+    }
+
+    var mixes: List<Mix> = emptyList()
+    var mixFailure: AppError? = null
+
+    override suspend fun getMixes(): AppResult<List<Mix>> =
+        (mixFailure ?: failWith)?.let { AppResult.Failure(it) } ?: AppResult.Success(mixes)
+
+    var mixDetails: Map<String, MixDetail> = emptyMap()
+
+    override suspend fun getMix(mixId: String, limit: Int): AppResult<MixDetail> =
+        failWith?.let { AppResult.Failure(it) }
+            ?: mixDetails[mixId]?.let { AppResult.Success(it.copy(songs = it.songs.take(limit))) }
+            ?: AppResult.Failure(AppError.NotFound)
 }
 
 /**

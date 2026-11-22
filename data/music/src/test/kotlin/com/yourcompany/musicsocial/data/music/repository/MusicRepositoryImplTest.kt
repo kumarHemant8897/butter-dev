@@ -11,6 +11,7 @@ import com.yourcompany.musicsocial.core.domain.result.getOrNull
 import com.yourcompany.musicsocial.core.domain.model.ChartGenre
 import com.yourcompany.musicsocial.data.music.datasource.ArtistDto
 import com.yourcompany.musicsocial.data.music.datasource.ArtistInfoDto
+import com.yourcompany.musicsocial.data.music.datasource.MixRemoteDataSource
 import com.yourcompany.musicsocial.data.music.datasource.MusicRemoteDataSource
 import com.yourcompany.musicsocial.data.music.datasource.SongArtistDto
 import com.yourcompany.musicsocial.data.music.datasource.SongDto
@@ -33,7 +34,8 @@ class MusicRepositoryImplTest {
     private val remote = mockk<MusicRemoteDataSource>()
     private val songDao = mockk<SongDao>(relaxUnitFun = true)
     private val logger = mockk<AppLogger>(relaxed = true)
-    private val repository = MusicRepositoryImpl(remote, songDao, clock, logger)
+    private val mixRemote = mockk<MixRemoteDataSource>()
+    private val repository = MusicRepositoryImpl(remote, mixRemote, songDao, clock, logger)
 
     @Test
     fun `fresh cache hit is returned without a network request`() = runTest {

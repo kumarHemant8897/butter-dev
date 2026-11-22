@@ -145,6 +145,10 @@ end $$;
 reset role;
 select 'social rules: all checks passed' as result;
 
+-- Everything in this transaction has the same now(); make the earlier messages older so the song
+-- shared below is clearly the latest one (otherwise the chat list's tie-break by id is random).
+update public.messages set created_at = created_at - interval '1 minute';
+
 -- Song sharing (migration 9) -------------------------------------------------------------------
 -- Asha shares a song with Ben; a retry returns the same message; Ben sees it; Cara does not.
 set role authenticated;

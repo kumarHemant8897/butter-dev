@@ -3,6 +3,7 @@ package com.yourcompany.musicsocial.feature.home.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yourcompany.musicsocial.core.domain.model.AuthState
+import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.playback.PlaybackController
 import com.yourcompany.musicsocial.core.domain.repository.AuthRepository
@@ -46,9 +47,11 @@ class HomeViewModel @Inject constructor(
 
     private val reloadCount = MutableStateFlow(0)
     private val chart = MutableStateFlow<ChartState>(ChartState.Loading)
+    private val mixes = MutableStateFlow<List<Mix>>(emptyList())
 
     init {
         loadChart()
+        loadMixes()
     }
 
     /** Called when the screen becomes visible again, so a name changed in Edit profile shows up. */
@@ -56,6 +59,17 @@ class HomeViewModel @Inject constructor(
         reloadCount.value++
         // A failed chart gets another chance when the user comes back; a loaded one is kept.
         if (chart.value is ChartState.Error) loadChart()
+        if (mixes.value.isEmpty()) loadMixes()
+    }
+
+    /** The row is decoration: if mixes cannot be loaded it stays hidden and is tried again on the next visit. */
+    private fun loadMixes() {
+        viewModelScope.launch {
+            musicRepository.getMixes().fold(
+                onSuccess = { list -> mixes.value = list },
+                onFailure = { },
+            )
+        }
     }
 
     fun onRetryChart() = loadChart()
@@ -118,7 +132,7 @@ class HomeViewModel @Inject constructor(
             activeSongId = playback.song?.id,
             isActiveSongPlaying = playback.isPlaying,
         )
-    }.stateIn(
+    }.combine(mixes) { state, list -> state.copy(mixes = list) }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         HomeUiState(firstName = null, timeOfDay = timeOfDayFor(LocalTime.now(clock)), isOffline = false),

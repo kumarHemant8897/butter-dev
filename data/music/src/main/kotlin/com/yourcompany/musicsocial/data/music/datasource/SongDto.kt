@@ -16,6 +16,8 @@ internal data class SongDto(
     @SerialName("catalog_provider") val catalogProvider: String? = null,
     @SerialName("catalog_external_id") val catalogExternalId: String? = null,
     @SerialName("song_artists") val songArtists: List<SongArtistDto> = emptyList(),
+    /** Catalogue genre name ("Punjabi Pop"); used to find similar songs. */
+    val genre: String? = null,
 )
 
 @Serializable
