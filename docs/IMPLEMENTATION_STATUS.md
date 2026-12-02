@@ -1,7 +1,8 @@
 # Implementation status
 
-Last updated at the end of Phase 4 (song sharing, followers/following lists, block and report, profile photos, group chats). Push notifications are not built yet.
-Backend features were tested against a **local** Supabase stack only (reached over the home Wi-Fi, see "Testing on two phones").
+Last updated 2 December 2026, for **v0.2.0** (versionCode 2, released 22 November 2026). Phases 1–4 are done; push notifications are not built yet.
+Phases 1–3 were first tested against a local Supabase stack (see "Testing on two phones"). Phase 4 and the v0.1.0 build were then verified on a phone
+against the hosted `butter-dev` project over HTTPS (see "Hosted backend and shareable build").
 Only things that were actually done and checked are marked as done.
 
 ## Verified
@@ -9,17 +10,16 @@ Only things that were actually done and checked are marked as done.
 | Check | Result |
 |---|---|
 | `assembleDevDebug` | Builds, no compiler warnings |
-| `assembleProdRelease` (R8 shrinking on) | Built and smoke-tested at the end of Phase 1; **not rebuilt after Phase 2** |
-| JVM unit tests (`testDevDebugUnitTest testDebugUnitTest :core:domain:test`) | 187 tests, 0 failures |
-| Database rules (`rls_smoke_test.sql`, `social_rules_test.sql`, `playlists_test.sql`, `safety_groups_test.sql`, each in a rolled-back transaction) | All pass: follow only by request, library visible only to approved followers, chat only between connected people, strangers see nothing, blocks cut follows and stop requests and direct messages, reports are write-only, groups only add connected people, avatar uploads only into your own folder |
+| `assembleProdRelease` (R8 shrinking on, release-signed) | Built for v0.1.0 (15 Nov) and v0.2.0 (21 Nov); v0.1.0 smoke-tested on the phone against the hosted project |
+| JVM unit tests (`testDevDebugUnitTest testDebugUnitTest :core:domain:test`) | 187 tests, 0 failures (v0.2.0) |
+| Database rules (`rls_smoke_test.sql`, `social_rules_test.sql`, `playlists_test.sql`, `safety_groups_test.sql`, `mixes_test.sql`, each in a rolled-back transaction) | All pass: mixes are read-only for users, follow only by request, library visible only to approved followers, chat only between connected people, strangers see nothing, blocks cut follows and stop requests and direct messages, reports are write-only, groups only add connected people, avatar uploads only into your own folder |
 | Social flow on the phone, over Wi-Fi only (no USB tunnel) | New user's Chats shows "Find your people"; people search finds Riya; her profile shows counts and a locked music card; Follow becomes "Requested" and creates a request row; after she accepts, her liked songs and a Message button appear; a sent message is stored and her reply appears in the open chat without refreshing; the heart and save buttons on the Player store the song |
 | Song search on the phone | Typing "kesariya" in Discover returns real Bollywood results from the iTunes India store, with album art |
 | Preview playback on the phone | Tapping play starts the 30-second preview; Android reports the app playing music; the Player shows real art, title, artists and a moving progress bar; the mini player appears on other tabs |
 | Compose UI tests on a physical device (moto g34 5G, Android 15) | 5 tests, 0 failures (bottom bar, profile screen) |
-| Local Supabase (`supabase start`) | 6 migrations applied; `rls_smoke_test.sql` passed; security advisor shows only 3 intentional warnings |
+| Local Supabase (`supabase start`) | At end of Phase 1: 6 migrations applied (all 12 now exist); `rls_smoke_test.sql` passed; security advisor shows only 3 intentional warnings |
 | Sign-in on the phone against the local stack | Works: correct password signs in, wrong password shows "That email and password don't match", sign-out returns to the sign-in screen |
 | Profile on the phone | Real profile loads; Edit profile saves name/username/bio to the database; a taken username shows "That username is taken"; the profile refreshes after saving |
-
 | Home greeting | Uses the signed-in user's real first name |
 | Secret scan (end of Phase 1) | No keys or tokens in source; `local.properties` is git-ignored. **Not re-run after Phase 2** |
 
@@ -30,9 +30,9 @@ Only things that were actually done and checked are marked as done.
 - **Real profile** (`feature:profile`): own profile, Edit profile (only changed fields are sent), sign-out.
 - **Real "People to follow"** in Discover with optimistic follow/unfollow that rolls back on failure.
 - `data:auth` and `data:user` implementations (Supabase), `UserRepository` with get/update/search/suggested/follow/unfollow.
-- Database: 6 migrations (foundation, profiles+follows, catalogue, playlists+likes, chat, hardening), seed, config, RLS test script.
+- Database: 12 migrations (Phase 1's six: foundation, profiles+follows, catalogue, playlists+likes, chat, hardening; then 7–12 described below), seed, config, five SQL rule tests.
 
-## Phase 3 so far
+## Phase 3: music
 
 - Catalogue: iTunes Search API, India storefront (`ItunesMusicRemoteDataSource`). Response URLs are accepted only when HTTPS on Apple hosts; song ids are validated before lookups.
 - Playback: one app-wide `PlaybackController` (interface in `core:domain`, ExoPlayer in the new `core:playback` module) with queue, shuffle and repeat rules in a unit-tested `PlaybackQueue`.
@@ -89,6 +89,16 @@ Only things that were actually done and checked are marked as done.
 - Accounts on the hosted server start empty; local test accounts were not copied. Test accounts there: `testing.user` and `riya.sings` (credentials kept out of the repository).
 - Known: after a follow request is accepted while the profile is open, the follower count updates only when the profile is reopened.
 
+## v0.2.0: More like this and mood mixes (22 November 2026)
+
+- Player: "More like this" under the controls. It mixes the India chart for the playing song's genre with more songs by the same artist, follows the song as it changes, loads only while the Player is open, and keeps the old list on screen while the next one loads.
+- Home: "Made for every mood" row below "A little more your speed": Road trip, Late night, Gym, Chill, Party, Romance, Heartbreak. Each opens a 30-song list on the shared song-list screen: hand-picked songs first, then songs from matching genre charts.
+- Migration 12 (`20261117000012_mixes.sql`): read-only `mixes` and `mix_songs` tables seeded with 97 hand-picked songs. They can be edited in the Supabase dashboard without an app update. `mixes_test.sql` checks that users can read but not change them.
+- Songs now carry their catalogue genre; devotional tracks, instrumentals and ringtones are kept out of mixes and "More like this".
+- `social_rules_test.sql`: the song-sharing check no longer depends on a random tie-break.
+- Shareable file: `dist/Butter-0.2.0.apk` (4.4 MB, git-ignored), release-signed with the same key as v0.1.0, so it installs as an update.
+- **Not recorded:** whether migration 12 was pushed to the hosted project, and an on-phone check of the v0.2.0 build. If the mood row is empty on the hosted build, run `supabase db push --remote`.
+
 ## Testing on two phones (same Wi-Fi)
 
 1. On the PC: `supabase start` in `backend/`. The PC must stay on, on the same Wi-Fi as both phones. Windows Firewall has an inbound rule "Butter local Supabase (54321)" limited to the local subnet.
@@ -107,15 +117,14 @@ Only things that were actually done and checked are marked as done.
 - Full-length songs (needs a licence; see Known limitations), renaming playlists and reordering their songs, catalogue rows in Supabase
 - Push notifications for messages and requests (needs Firebase and the hosted backend), offline outbox, older-message paging in a thread (the latest 50 are shown)
 - Adding people to a group after it is created, renaming a group, group photos; a moderator screen for reports
-- Crash reporting vendor (a no-op `CrashReporter` is bound), analytics, release signing
+- Crash reporting vendor (a no-op `CrashReporter` is bound), analytics, Play App Signing (local release signing is done)
+- In-app account deletion (required for the Play Store)
 - Light theme design, tablet/landscape layouts, localisation beyond English
 
 ## Known limitations and risks
 
-- **The hosted `butter-dev` project has none of this applied.** Everything above ran against the local stack. The hosted Supabase MCP server was never authenticated.
-- The sign-up form was exercised through unit tests and the sign-up API, but **not tapped through on the phone**. Email confirmation (on by default in hosted projects) is untested end to end.
+- Email confirmation is **off** on the hosted project so testers can sign up without an email step. Before launch it needs a real email sender and an end-to-end test.
 - Package and application id are placeholders (`com.yourcompany.musicsocial`). The id is permanent once published: change it first.
-- Hosted projects default to a 6-character minimum password; the app requires 8. Set the hosted Auth minimum to 8 to match.
 - `profiles` are readable by every signed-in user (needed for people search); add privacy controls before launch if private accounts are wanted.
 - Usernames taken at sign-up silently get a placeholder (`user_xxxx`); the user can change it in Edit profile, but the sign-up screen cannot warn in advance because anonymous users cannot read profiles.
 - Retrofit is in the version catalog but unused; the Supabase Kotlin client is a community library (pin and review upgrades).
@@ -127,18 +136,18 @@ Only things that were actually done and checked are marked as done.
 - **Previews play back to back through a whole search list.** Apple's terms say previews must promote the song and not be used for independent entertainment. Auto-advancing through 25 previews may cross that line; a decision is needed (see next steps).
 - The iTunes Search API allows about 20 requests per minute per IP and is free with no SLA; it is fine for development but not a production catalogue.
 - The Wi-Fi test setup sends traffic over plain HTTP on the home network (debug builds only). Never ship it; production must use the hosted project over HTTPS.
-- The second phone was simulated through the API from the PC (accept, like, reply). A real second phone has not been tested yet.
+- On the local stack the second phone was simulated through the API from the PC. On the hosted project a second account accepted a follow and chatted both ways; two real phones in a **group** have not been tested.
 - Changing the backend address signs everyone out once (sessions are stored per server).
 - KSP is pinned to 2.3.12. Version 2.3.13 sometimes produced no Hilt code for a module in parallel builds ([google/ksp#3286](https://github.com/google/ksp/issues/3286)), which crashed the app at start with `NoSuchMethodException …ViewModel.<init>`. Move up only to a release that fixes that issue.
 - Group messages from other members were simulated from the PC database; a real second phone in a group has not been tested.
 
 ## Blockers
 
-None for the Wi-Fi test. Push notifications need a Firebase project and the hosted backend. For testing away from home: authenticate the hosted MCP server or paste the 10 migrations into the hosted SQL editor.
+None for testers. Push notifications need a Firebase project (the hosted backend now exists).
 
 ## Next steps
 
-1. Share `dist/Butter-0.1.0.apk` with testers and collect feedback.
-2. Before a Play Store release: permanent application id, in-app account deletion, privacy policy, email confirmation with a real email sender.
-3. Push notifications (Firebase Cloud Messaging plus a server function) once the hosted backend exists.
+1. Share `dist/Butter-0.2.0.apk` with testers (it updates v0.1.0 in place) and collect feedback; confirm migration 12 is on the hosted project.
+2. Push notifications (Firebase Cloud Messaging plus a server function), then password reset and in-app account deletion.
+3. Before a Play Store release: permanent application id, privacy policy, email confirmation with a real email sender, crash reporting.
 4. Decide whether previews should stop after one song or keep auto-advancing, and whether follow lists should be visible to approved followers only.

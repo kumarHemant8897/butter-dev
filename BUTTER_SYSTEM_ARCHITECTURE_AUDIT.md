@@ -1,5 +1,11 @@
 # Butter: System Architecture Audit
 
+> **Note (2 December 2026): parts of this audit are out of date.** It describes the code on 15 November 2026. Since then, group
+> chat (client and database), avatar upload, release signing and the hosted Supabase setup were finished and committed
+> (commit `3913d69`, 16 November), and v0.2.0 added "More like this" and mood mixes (migration 12). The findings on Apple
+> Music, full-length playback, push notifications, crash reporting and Play Store readiness still apply. For current status
+> see `docs/IMPLEMENTATION_STATUS.md`. The `.docx` copy of this audit was not updated.
+
 Audit date: 15 November 2026. Method: read-only review of source, build files, SQL migrations, tests and docs in `c:\Users\hemen\Downloads\Butter`. No code was run, no dependency installed, no configuration changed. The only file written is this report.
 
 **Status legend**
