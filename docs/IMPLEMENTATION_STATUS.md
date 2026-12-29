@@ -126,7 +126,7 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 - Settings (gear at the top right of your Profile): edit profile, change password (asks for the current one), follow requests, blocked people with Unblock, privacy policy, sign out, delete account. Sign out moved here from Profile.
 - Delete account: type DELETE to confirm. The app removes the profile photos, then `delete_my_account()` removes the login and everything that belongs to it. Direct chats go for both people; in groups only the leaver's messages go. Migration 14 (`20261229000014_delete_account.sql`), checked by `delete_account_test.sql`.
 - Reports by or about a deleted account are deleted with it.
-- `web/privacy/index.html` and `web/delete-account/index.html` are drafts: they need a contact email and hosting. The Privacy policy row shows once `PRIVACY_POLICY_URL` is set.
+- `web/privacy/index.html` and `web/delete-account/index.html` are hosted with GitHub Pages from the `gh-pages` branch, which holds only the `web` folder. After changing a page, commit it and run `git push origin "$(git subtree split --prefix=web):refs/heads/gh-pages"`. `INVITE_WEB_URL` and `PRIVACY_POLICY_URL` in `local.properties` point there.
 
 ## Testing on two phones (same Wi-Fi)
 
@@ -177,5 +177,5 @@ None for testers. Push notifications need a Firebase project (the hosted backend
 
 1. Add the password reset redirect URL in the hosted dashboard, then check v0.3.1 against the hosted project and share it.
 2. Push notifications (Firebase Cloud Messaging plus a server function), which needs a Firebase project.
-3. Before a Play Store release: host `web/privacy` and `web/delete-account` with a contact address and set `PRIVACY_POLICY_URL`, email confirmation with a real email sender, crash reporting.
+3. Before a Play Store release: email confirmation with a real email sender, crash reporting.
 4. Decide whether previews should stop after one song or keep auto-advancing, and whether follow lists should be visible to approved followers only.
