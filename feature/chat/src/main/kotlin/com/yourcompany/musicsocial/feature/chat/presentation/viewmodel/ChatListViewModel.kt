@@ -147,6 +147,7 @@ class ChatListViewModel @Inject constructor(
             preview = preview,
             previewIsMusic = isMusic,
             timeLabel = timeLabel(updatedAt),
+            activeTodayAt = updatedAt.takeIf { it.atZone(clock.zone).toLocalDate() == LocalDate.now(clock) },
             unreadCount = unreadCount,
             isGroup = type == ConversationType.GROUP,
         )

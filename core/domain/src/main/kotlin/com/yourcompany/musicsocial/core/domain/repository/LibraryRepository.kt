@@ -2,6 +2,7 @@ package com.yourcompany.musicsocial.core.domain.repository
 
 import com.yourcompany.musicsocial.core.domain.model.LibraryKind
 import com.yourcompany.musicsocial.core.domain.model.Song
+import com.yourcompany.musicsocial.core.domain.model.TasteMatch
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import kotlinx.coroutines.flow.StateFlow
 
@@ -26,4 +27,13 @@ interface LibraryRepository {
     suspend fun add(kind: LibraryKind, song: Song): AppResult<Unit>
 
     suspend fun remove(kind: LibraryKind, songId: String): AppResult<Unit>
+
+    /**
+     * How much the signed-in user's songs overlap with [userId]'s. Null when there is too little to
+     * compare (fewer than 3 songs on either side) or the signed-in user does not follow them.
+     */
+    suspend fun getTasteMatch(userId: String): AppResult<TasteMatch?>
+
+    /** Forgets [mySongIds]. Called when the account changes, so hearts never carry over. */
+    fun clearMine()
 }

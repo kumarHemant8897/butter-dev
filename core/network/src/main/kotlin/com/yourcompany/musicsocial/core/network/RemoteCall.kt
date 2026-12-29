@@ -13,6 +13,7 @@ import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.exceptions.UnauthorizedRestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlin.coroutines.cancellation.CancellationException
@@ -22,6 +23,17 @@ class NotSignedInException : IllegalStateException("No signed-in user")
 
 /** The signed-in user's id, or throws [NotSignedInException] (turned into AppError.Auth.NotSignedIn by [call]). */
 fun SupabaseClient.requireUserId(): String = auth.currentUserOrNull()?.id ?: throw NotSignedInException()
+
+/** How long a call waits for the session. Far longer than reading it from storage takes. */
+private const val SESSION_WAIT_MS = 3_000L
+
+/**
+ * The session is reloaded each time the app comes back to the foreground. A call made in that moment
+ * would go out signed out and fail, so it waits. After the limit it goes ahead and reports its own error.
+ */
+suspend fun SupabaseClient.awaitSession() {
+    withTimeoutOrNull(SESSION_WAIT_MS) { auth.awaitInitialization() }
+}
 
 /**
  * Runs a remote operation and converts every expected failure into [AppResult.Failure].
@@ -39,6 +51,7 @@ suspend inline fun <T> SupabaseClientProvider.call(
 ): AppResult<T> {
     val client = clientOrNull() ?: return AppResult.Failure(AppError.BackendNotConfigured)
     return try {
+        client.awaitSession()
         AppResult.Success(block(client))
     } catch (e: TimeoutCancellationException) {
         logger.warn(LogCategory.Network, "$operation timed out", e)

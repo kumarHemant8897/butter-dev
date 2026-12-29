@@ -58,7 +58,7 @@ import com.yourcompany.musicsocial.feature.profile.presentation.viewmodel.People
 
 /** Title bar with a back button, shared by the people screens. */
 @Composable
-private fun TitleBar(title: String, onBack: () -> Unit) {
+internal fun TitleBar(title: String, onBack: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -73,7 +73,7 @@ private fun TitleBar(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ErrorLine(error: AppError) {
+internal fun ErrorLine(error: AppError) {
     Text(
         stringResource(error.toErrorCopy().message),
         style = MaterialTheme.typography.bodySmall,

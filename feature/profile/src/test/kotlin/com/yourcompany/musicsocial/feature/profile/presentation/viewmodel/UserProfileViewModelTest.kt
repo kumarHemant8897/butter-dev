@@ -87,6 +87,29 @@ class UserProfileViewModelTest {
     }
 
     @Test
+    fun `taste match shows for an approved follow and goes away with it`() {
+        users.following += "u2"
+        library.tasteMatches["u2"] = com.yourcompany.musicsocial.core.domain.model.TasteMatch(44, 2, listOf("Arijit Singh"))
+        val viewModel = viewModel()
+        assertEquals(44, content(viewModel).tasteMatch?.percent)
+
+        viewModel.onFollowClick()
+        assertEquals(null, content(viewModel).tasteMatch)
+    }
+
+    @Test
+    fun `an open dialog survives a refresh in the background`() {
+        val viewModel = viewModel()
+        viewModel.onShowDialog(com.yourcompany.musicsocial.feature.profile.presentation.state.ProfileDialog.REPORT)
+        val dialog = content(viewModel).dialog
+        assertTrue(dialog != null)
+
+        viewModel.refresh()
+
+        assertEquals(dialog, content(viewModel).dialog)
+    }
+
+    @Test
     fun `an approved follower sees liked and saved songs and can play them`() {
         users.following += "u2"
         library.songs["u2" to LibraryKind.LIKED] = mutableListOf(song("1"), song("2"))

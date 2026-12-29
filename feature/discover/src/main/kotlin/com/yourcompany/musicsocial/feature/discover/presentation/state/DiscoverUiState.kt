@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.yourcompany.musicsocial.core.domain.model.ArtistProfile
 import com.yourcompany.musicsocial.core.domain.model.ChartGenre
 import com.yourcompany.musicsocial.core.domain.model.FollowStatus
+import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.result.AppError
 
@@ -23,8 +24,8 @@ data class DiscoverUiState(
     val peopleError: AppError? = null,
     /** A follow or unfollow failed; the button was put back to its previous state. */
     val actionError: AppError? = null,
-    val feelings: List<String> = emptyList(),
-    val selectedFeeling: String? = null,
+    /** Mood mixes ("Pick a feeling"). Empty while loading or when they could not be loaded: the row is then hidden. */
+    val feelings: List<Mix> = emptyList(),
     /** Song search. While it is not [SearchState.Idle] the search results replace the browse sections. */
     val search: SearchState = SearchState.Idle,
     /** Id of the song loaded in the player, to highlight its row. */

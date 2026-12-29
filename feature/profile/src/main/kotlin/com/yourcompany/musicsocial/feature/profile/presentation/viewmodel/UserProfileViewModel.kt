@@ -13,7 +13,9 @@ import com.yourcompany.musicsocial.core.domain.repository.ChatRepository
 import com.yourcompany.musicsocial.core.domain.repository.LibraryRepository
 import com.yourcompany.musicsocial.core.domain.repository.PlaylistRepository
 import com.yourcompany.musicsocial.core.domain.repository.UserRepository
+import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
+import com.yourcompany.musicsocial.core.domain.result.errorOrNull
 import com.yourcompany.musicsocial.core.domain.result.getOrNull
 import com.yourcompany.musicsocial.core.navigation.ConversationRoute
 import com.yourcompany.musicsocial.feature.profile.presentation.components.LibraryLists
@@ -65,6 +67,7 @@ class UserProfileViewModel @Inject constructor(
     fun onFollowClick() {
         val content = _uiState.value as? UserProfileUiState.Content ?: return
         if (content.isUpdating) return
+        followChanges++
         val before = content.relationship
         val after = when (before.status) {
             FollowStatus.NONE -> FollowStatus.REQUESTED
@@ -78,6 +81,7 @@ class UserProfileViewModel @Inject constructor(
                 actionError = null,
                 // Unfollowing hides their library straight away, as the database will.
                 library = if (after == FollowStatus.NONE) LibraryLists().withActive(it.library.activeSongId to it.library.isActiveSongPlaying) else it.library,
+                tasteMatch = it.tasteMatch.takeIf { after != FollowStatus.NONE },
                 profile = if (before.status == FollowStatus.FOLLOWING) it.profile.copy(followerCount = (it.profile.followerCount - 1).coerceAtLeast(0)) else it.profile,
             )
         }
@@ -94,6 +98,7 @@ class UserProfileViewModel @Inject constructor(
                     it.copy(
                         relationship = before,
                         profile = content.profile,
+                        tasteMatch = content.tasteMatch,
                         library = content.library.copy(activeSongId = it.library.activeSongId, isActiveSongPlaying = it.library.isActiveSongPlaying),
                         isUpdating = false,
                         actionError = result.error,
@@ -173,29 +178,48 @@ class UserProfileViewModel @Inject constructor(
         playbackController.playOrToggle(content.library.songs(kind), index)
     }
 
+    /** Counts taps on the follow button, so a refresh that started before a tap does not undo it. */
+    private var followChanges = 0
+
     private fun load(showLoading: Boolean) {
+        if (!showLoading && (_uiState.value as? UserProfileUiState.Content)?.isUpdating == true) return
+        val changesAtStart = followChanges
         viewModelScope.launch {
             if (showLoading) _uiState.value = UserProfileUiState.Loading
             val profileCall = async { userRepository.getProfile(userId) }
             val relationshipCall = async { userRepository.getRelationship(userId) }
-            val profile = profileCall.await()
+            var profile = profileCall.await()
             val relationship = relationshipCall.await()
+            val justAccepted = (_uiState.value as? UserProfileUiState.Content)?.relationship?.status == FollowStatus.REQUESTED &&
+                (relationship as? AppResult.Success)?.data?.status == FollowStatus.FOLLOWING
+            // The two were read at the same moment, so the count may be from just before the accept.
+            if (justAccepted) (userRepository.getProfile(userId) as? AppResult.Success)?.let { profile = it }
+            if (followChanges != changesAtStart) return@launch
             if (profile is AppResult.Failure || relationship is AppResult.Failure) {
-                val error = (profile as? AppResult.Failure)?.error ?: (relationship as AppResult.Failure).error
+                val error = profile.errorOrNull() ?: relationship.errorOrNull() ?: AppError.Unknown
                 if (showLoading || _uiState.value !is UserProfileUiState.Content) _uiState.value = UserProfileUiState.Error(error)
                 return@launch
             }
             val loadedRelationship = (relationship as AppResult.Success).data
+            val loadedProfile = (profile as AppResult.Success).data
             val previous = _uiState.value as? UserProfileUiState.Content
             val active = playbackController.state.value.let { it.song?.id to it.isPlaying }
-            _uiState.value = UserProfileUiState.Content(
-                profile = (profile as AppResult.Success).data,
+            // copy: this also runs every few seconds while a request waits, and must not close a
+            // dialog the user has open (a half-written report) or forget a chat that is opening.
+            _uiState.value = (previous ?: UserProfileUiState.Content(loadedProfile, loadedRelationship)).copy(
+                profile = loadedProfile,
                 relationship = loadedRelationship,
                 library = if (loadedRelationship.canSeeLibrary) previous?.library ?: LibraryLists().withActive(active) else LibraryLists().withActive(active),
                 isLibraryLoading = loadedRelationship.canSeeLibrary,
-                actionError = previous?.actionError,
+                tasteMatch = previous?.tasteMatch?.takeIf { loadedRelationship.canSeeLibrary },
             )
-            if (loadedRelationship.canSeeLibrary) loadLibrary(active)
+            if (loadedRelationship.canSeeLibrary) {
+                launch {
+                    val match = libraryRepository.getTasteMatch(userId)
+                    if (match is AppResult.Success) updateContent { if (it.relationship.canSeeLibrary) it.copy(tasteMatch = match.data) else it }
+                }
+                loadLibrary(active)
+            }
         }
     }
 

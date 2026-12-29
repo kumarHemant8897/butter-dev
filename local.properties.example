@@ -19,3 +19,10 @@ SUPABASE_ANON_KEY=YOUR-DEV-PUBLISHABLE-OR-ANON-KEY
 # Keep production in a separate Supabase project.
 PROD_SUPABASE_URL=
 PROD_SUPABASE_ANON_KEY=
+
+# Optional: https address where web/invite/index.html is hosted. Makes invites tappable links.
+# INVITE_WEB_URL=https://example.com/invite
+
+# Optional until release: https address where web/privacy/index.html is hosted. Shows a link on Profile.
+# The Play Store requires it.
+# PRIVACY_POLICY_URL=https://example.com/privacy

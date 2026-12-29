@@ -87,7 +87,6 @@ Only things that were actually done and checked are marked as done.
 - Release build: `assembleProdRelease` (R8 on), signed with `~/.butter/butter-release.jks`. The keystore path and passwords are in `local.properties` (git-ignored). **Back up the keystore and its password**: updates to installed copies must be signed with the same key.
 - Shareable file: `dist/Butter-0.1.0.apk` (4.2 MB, git-ignored). Verified on the phone against the hosted server over HTTPS: sign-up from the app, Home charts with album art, people search, follow request accepted by a second account, chat both ways, profile photo upload to hosted Storage.
 - Accounts on the hosted server start empty; local test accounts were not copied. Test accounts there: `testing.user` and `riya.sings` (credentials kept out of the repository).
-- Known: after a follow request is accepted while the profile is open, the follower count updates only when the profile is reopened.
 
 ## v0.2.0: More like this and mood mixes (22 November 2026)
 
@@ -99,6 +98,36 @@ Only things that were actually done and checked are marked as done.
 - Shareable file: `dist/Butter-0.2.0.apk` (4.4 MB, git-ignored), release-signed with the same key as v0.1.0, so it installs as an update.
 - **Not recorded:** whether migration 12 was pushed to the hosted project, and an on-phone check of the v0.2.0 build. If the mood row is empty on the hosted build, run `supabase db push --remote`.
 
+## v0.3.0: reactions, song of the day, taste match, password reset (27 December 2026, not released)
+
+Checked on a phone (moto g34 5G, dev build against the local stack, two throwaway accounts), plus unit and database tests. Not checked against the hosted project, and not as a release build on a phone.
+
+- Migration 13 (`20261227000013_reactions_daily_songs_taste.sql`): message reactions, songs of the day, taste match. Pushed to the hosted project on 27 December 2026 (migration 12 was already there); signed-out access is refused and the security advisor shows no new function warnings. The app needs it: without it chats fail to load.
+- Chat: long-press a message to react (one of six emojis per person), day separators, older messages load while scrolling up, times follow the phone's 12/24-hour setting.
+- Song of the day: chosen on the Player, shown on Home to approved followers for 24 hours. One per person per day.
+- Taste match on the profile of someone you follow: percentage, shared artists and songs. Hidden when either side has fewer than 3 songs.
+- Discover's "Pick a feeling" chips open the mood mixes (they were sample data).
+- Password reset by email (PKCE: the link works only on the phone that asked for it) and "Show" on password fields. The hosted project needs `butter://reset-password` under Authentication -> URL Configuration -> Redirect URLs. Checked on the phone with the code from the real email; the redirect from the email itself needs that dashboard setting.
+- Share a song as a picture (Player -> Share) and "Invite a friend" (Profile). `butter://u/<username>` opens a profile. Chat apps do not make such addresses tappable: host `web/invite/index.html` on an https site and set `INVITE_WEB_URL` in `local.properties` to send real links. Without it the invite names the username.
+- Fixed:
+  - Messages turned "Seen" while the phone was locked or the app was in the background; the chat screens also kept refreshing there.
+  - New messages could land out of sight below the visible part of the chat; an unsent message could sort above older ones when the phone's clock was off.
+  - Music, recently played and hearts carried over to the next account after signing out.
+  - Discover stayed empty for the whole session after a start without a connection. Search could keep spinning after typing a space.
+  - The first refresh after returning to the app failed, because the session is reloaded at that moment. Calls now wait for it.
+  - The report and New playlist dialogs closed by themselves during a background refresh.
+  - The follower count was out of date after a request was accepted. A failed sign-out showed no message.
+
+## v0.3.1: permanent app id, Settings, account deletion (29 December 2026, not released)
+
+Checked with unit tests, the database tests and the local stack's API. Migration 14 was pushed to the hosted project on 29 December 2026; signed-out access is refused there. **Not checked on a phone, and no account has been deleted on the hosted project yet.**
+
+- Application id changed to `io.github.kumarhemant8897.butter`.
+- Settings (gear at the top right of your Profile): edit profile, change password (asks for the current one), follow requests, blocked people with Unblock, privacy policy, sign out, delete account. Sign out moved here from Profile.
+- Delete account: type DELETE to confirm. The app removes the profile photos, then `delete_my_account()` removes the login and everything that belongs to it. Direct chats go for both people; in groups only the leaver's messages go. Migration 14 (`20261229000014_delete_account.sql`), checked by `delete_account_test.sql`.
+- Reports by or about a deleted account are deleted with it.
+- `web/privacy/index.html` and `web/delete-account/index.html` are drafts: they need a contact email and hosting. The Privacy policy row shows once `PRIVACY_POLICY_URL` is set.
+
 ## Testing on two phones (same Wi-Fi)
 
 1. On the PC: `supabase start` in `backend/`. The PC must stay on, on the same Wi-Fi as both phones. Windows Firewall has an inbound rule "Butter local Supabase (54321)" limited to the local subnet.
@@ -108,23 +137,22 @@ Only things that were actually done and checked are marked as done.
 
 ## Still sample data (clearly marked in the UI and code)
 
-`core:sample` feeds: Discover's feelings, and (only when the build has no backend) the sample profile and sample people. Feeling chips change local screen state only.
+`core:sample` feeds the sample profile and sample people, only when the build has no backend.
 
 ## Not implemented
 
-- Password reset, email-confirmation handling beyond a "check your inbox" message (untested), "show password", social logins, onboarding
-- A "private account" switch (every account approves followers today), a list of people you've blocked
+- Email-confirmation handling beyond a "check your inbox" message (untested), social logins, onboarding
+- A "private account" switch (every account approves followers today)
 - Full-length songs (needs a licence; see Known limitations), renaming playlists and reordering their songs, catalogue rows in Supabase
-- Push notifications for messages and requests (needs Firebase and the hosted backend), offline outbox, older-message paging in a thread (the latest 50 are shown)
+- Push notifications for messages and requests (needs Firebase and the hosted backend), offline outbox
 - Adding people to a group after it is created, renaming a group, group photos; a moderator screen for reports
 - Crash reporting vendor (a no-op `CrashReporter` is bound), analytics, Play App Signing (local release signing is done)
-- In-app account deletion (required for the Play Store)
 - Light theme design, tablet/landscape layouts, localisation beyond English
 
 ## Known limitations and risks
 
 - Email confirmation is **off** on the hosted project so testers can sign up without an email step. Before launch it needs a real email sender and an end-to-end test.
-- Package and application id are placeholders (`com.yourcompany.musicsocial`). The id is permanent once published: change it first.
+- The application id is `io.github.kumarhemant8897.butter` since v0.3.1. Copies up to v0.3.0 used the placeholder id, so testers must install v0.3.1 as a new app and remove the old one. The code package is still `com.yourcompany.musicsocial`, which users never see.
 - `profiles` are readable by every signed-in user (needed for people search); add privacy controls before launch if private accounts are wanted.
 - Usernames taken at sign-up silently get a placeholder (`user_xxxx`); the user can change it in Edit profile, but the sign-up screen cannot warn in advance because anonymous users cannot read profiles.
 - Retrofit is in the version catalog but unused; the Supabase Kotlin client is a community library (pin and review upgrades).
@@ -147,7 +175,7 @@ None for testers. Push notifications need a Firebase project (the hosted backend
 
 ## Next steps
 
-1. Share `dist/Butter-0.2.0.apk` with testers (it updates v0.1.0 in place) and collect feedback; confirm migration 12 is on the hosted project.
-2. Push notifications (Firebase Cloud Messaging plus a server function), then password reset and in-app account deletion.
-3. Before a Play Store release: permanent application id, privacy policy, email confirmation with a real email sender, crash reporting.
+1. Add the password reset redirect URL in the hosted dashboard, then check v0.3.1 against the hosted project and share it.
+2. Push notifications (Firebase Cloud Messaging plus a server function), which needs a Firebase project.
+3. Before a Play Store release: host `web/privacy` and `web/delete-account` with a contact address and set `PRIVACY_POLICY_URL`, email confirmation with a real email sender, crash reporting.
 4. Decide whether previews should stop after one song or keep auto-advancing, and whether follow lists should be visible to approved followers only.

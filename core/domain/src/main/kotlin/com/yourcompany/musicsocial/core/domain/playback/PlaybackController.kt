@@ -65,4 +65,7 @@ interface PlaybackController {
 
     /** Stops playback and forgets the queue. */
     fun stop()
+
+    /** [stop], and forgets [recentlyPlayed] too. Called when the account changes. */
+    fun reset()
 }

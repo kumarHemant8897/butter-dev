@@ -17,6 +17,8 @@ data class ConversationItem(
     /** The preview is a shared song or playlist: shown with a music note. */
     val previewIsMusic: Boolean,
     val timeLabel: String,
+    /** Set when the last activity was today: the row then shows this time in the phone's 12/24-hour format. */
+    val activeTodayAt: java.time.Instant? = null,
     val unreadCount: Int,
     val isGroup: Boolean,
     val isOnline: Boolean = false,

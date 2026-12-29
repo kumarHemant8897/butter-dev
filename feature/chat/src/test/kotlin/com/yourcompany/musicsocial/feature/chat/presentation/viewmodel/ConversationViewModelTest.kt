@@ -81,24 +81,120 @@ class ConversationViewModelTest {
             message("m2", "me", "hi!", "2026-11-11T10:01:00Z"),
         )
 
-        val state = viewModel().uiState.value
+        val viewModel = viewModel().apply { onVisible() }
+        val state = viewModel.uiState.value
 
         assertEquals(listOf("m2", "m1"), state.messages.map { it.id })
         assertEquals(listOf(true, false), state.messages.map { it.isMine })
         assertEquals("Luna Waves", state.title)
-        assertEquals(listOf("c1"), chats.markedRead)
+        // Up to the newest message from the other person, in server time; repeated refreshes do not send it again.
+        viewModel.refresh()
+        assertEquals(listOf(Instant.parse("2026-11-11T10:00:00Z")), chats.markedReadUpTo)
+    }
+
+    @Test
+    fun `nothing is marked read while the chat is not on screen`() = runTest {
+        chats.messages["c1"] = mutableListOf(message("m1", "u2", "hey", "2026-11-11T10:00:00Z"))
+        val viewModel = viewModel()
+        chats.emitLive(message("m2", "u2", "you there?", "2026-11-11T10:01:00Z"))
+        assertTrue(chats.markedRead.isEmpty())
+
+        viewModel.onVisible()
+        assertEquals(1, chats.markedRead.size)
+
+        viewModel.onHidden()
+        chats.emitLive(message("m3", "u2", "hello?", "2026-11-11T10:02:00Z"))
+        assertEquals(1, chats.markedRead.size)
+    }
+
+    private fun history(count: Int) = (1..count).map {
+        message("m%03d".format(it), "u2", "message $it", Instant.parse("2026-11-11T08:00:00Z").plusSeconds(it.toLong()).toString())
+    }
+
+    @Test
+    fun `scrolling up loads older pages until the start of the chat`() {
+        chats.messages["c1"] = history(120).toMutableList()
+        val viewModel = viewModel()
+        assertEquals(50, viewModel.uiState.value.messages.size)
+        assertTrue(viewModel.uiState.value.hasOlder)
+
+        viewModel.onLoadOlder()
+        assertEquals(100, viewModel.uiState.value.messages.size)
+        viewModel.onLoadOlder()
+
+        val state = viewModel.uiState.value
+        assertEquals((120 downTo 1).map { "m%03d".format(it) }, state.messages.map { it.id })
+        assertFalse(state.hasOlder)
+    }
+
+    @Test
+    fun `more than a page of new messages leaves no hole in the thread`() {
+        val all = history(130)
+        chats.messages["c1"] = all.take(20).toMutableList()
+        val viewModel = viewModel()
+
+        chats.messages["c1"] = all.toMutableList()
+        viewModel.refresh()
+
+        // Restarted at the newest page; scrolling up reaches everything in between.
+        assertEquals(50, viewModel.uiState.value.messages.size)
+        viewModel.onLoadOlder()
+        viewModel.onLoadOlder()
+        assertEquals(130, viewModel.uiState.value.messages.size)
+    }
+
+    @Test
+    fun `reacting shows at once, replaces my earlier emoji and a second tap removes it`() {
+        chats.messages["c1"] = mutableListOf(message("m1", "u2", "hey", "2026-11-11T10:00:00Z"))
+        val viewModel = viewModel()
+        fun emojis() = viewModel.uiState.value.messages.single().reactions.map { it.emoji }
+
+        viewModel.onReact("m1", "🔥")
+        viewModel.onReact("m1", "❤️")
+        assertEquals(listOf("❤️"), emojis())
+        viewModel.refresh()
+        assertEquals(listOf("❤️"), emojis())
+
+        viewModel.onReact("m1", "❤️")
+        assertTrue(emojis().isEmpty())
+        assertEquals(listOf("m1" to "🔥", "m1" to "❤️", "m1" to null), chats.reactionRequests)
+    }
+
+    @Test
+    fun `a reaction the server refuses is taken back`() {
+        chats.messages["c1"] = mutableListOf(message("m1", "u2", "hey", "2026-11-11T10:00:00Z"))
+        val viewModel = viewModel()
+        chats.failWith = AppError.Auth.Forbidden
+
+        viewModel.onReact("m1", "🔥")
+
+        assertTrue(viewModel.uiState.value.messages.single().reactions.isEmpty())
+        assertEquals(AppError.Auth.Forbidden, viewModel.uiState.value.sendError)
+    }
+
+    @Test
+    fun `an unsent message stays at the bottom even when the phone clock is behind`() {
+        chats.messages["c1"] = mutableListOf(message("m1", "u2", "from the future", "2026-11-11T12:00:00Z"))
+        val viewModel = viewModel()
+        chats.failWith = AppError.Network.Unavailable
+        viewModel.onDraftChange("hello")
+        viewModel.onSend()
+        chats.failWith = null
+        viewModel.refresh()
+
+        assertEquals(DeliveryStatus.FAILED, viewModel.uiState.value.messages.first().status)
     }
 
     @Test
     fun `a live message from the other person appears once and is marked read`() = runTest {
-        val viewModel = viewModel()
+        val viewModel = viewModel().apply { onVisible() }
         val live = message("m9", "u2", "you there?", "2026-11-11T10:04:00Z")
 
         chats.emitLive(live)
         chats.emitLive(live)
 
         assertEquals(listOf("m9"), viewModel.uiState.value.messages.map { it.id })
-        assertTrue(chats.markedRead.size >= 2)
+        assertEquals(listOf(live.sentAt), chats.markedReadUpTo)
     }
 
     @Test

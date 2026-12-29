@@ -33,6 +33,12 @@ import kotlinx.serialization.Serializable
 /** Edit the signed-in user's own profile. */
 @Serializable data object EditProfileRoute
 
+/** Account settings, opened from the signed-in user's own profile. */
+@Serializable data object SettingsRoute
+
+/** People the signed-in user blocked. */
+@Serializable data object BlockedPeopleRoute
+
 /**
  * A full list of songs: a chart ("See all"), a genre chart or an artist's songs. Top level (not in a
  * tab's graph) because Home and Discover both open it; [title] shows while the songs load.

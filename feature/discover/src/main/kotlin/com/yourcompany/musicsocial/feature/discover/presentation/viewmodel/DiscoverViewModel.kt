@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -48,12 +49,7 @@ class DiscoverViewModel @Inject constructor(
     private val playbackController: PlaybackController,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        DiscoverUiState(
-            feelings = SampleData.feelings,
-            selectedFeeling = SampleData.feelings.firstOrNull(),
-        ),
-    )
+    private val _uiState = MutableStateFlow(DiscoverUiState())
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
 
     /** People whose follow request is in flight; extra taps on them are ignored. */
@@ -62,25 +58,15 @@ class DiscoverViewModel @Inject constructor(
     private val queries = MutableStateFlow("")
 
     init {
-        viewModelScope.launch {
-            // The repository caches the chart, so Home and Discover share one download. Artists come
-            // after it on purpose: they are derived from the same (now cached) chart.
-            musicRepository.getTopSongs(CHART_SIZE).getOrNull()?.let { songs ->
-                _uiState.update { it.copy(topSongs = songs.take(TOP_SONGS_SHOWN)) }
-            }
-            musicRepository.getTopArtists(ARTIST_LIMIT).getOrNull()?.let { artists ->
-                _uiState.update { it.copy(artists = artists) }
-            }
-        }
-        viewModelScope.launch {
-            musicRepository.getGenreChart(COMMUNITY_GENRE, CHART_SIZE).getOrNull()?.takeIf { it.isNotEmpty() }?.let { songs ->
-                _uiState.update { it.copy(communityChart = CommunityChart(COMMUNITY_GENRE, songs)) }
-            }
-        }
+        loadMissingMusic()
         viewModelScope.launch {
             authRepository.authState.collectLatest { auth ->
                 when (auth) {
-                    is AuthState.SignedIn -> loadPeople()
+                    is AuthState.SignedIn -> {
+                        // Mixes need a session, so the attempt at start may have come too early.
+                        if (_uiState.value.feelings.isEmpty()) loadMixes()
+                        loadPeople()
+                    }
                     AuthState.Unavailable -> _uiState.update {
                         it.copy(people = samplePeople(), arePeopleSample = true, isLoadingPeople = false, peopleError = null)
                     }
@@ -93,7 +79,8 @@ class DiscoverViewModel @Inject constructor(
         // Wait until the user pauses typing: the catalogue allows only about 20 requests a minute.
         @OptIn(FlowPreview::class)
         viewModelScope.launch {
-            queries.debounce(SEARCH_DEBOUNCE_MS).map { it.trim() }.distinctUntilChanged().collectLatest { search(it) }
+            // No distinctUntilChanged: typing back to the same words shows the spinner again, so it must search again.
+            queries.debounce(SEARCH_DEBOUNCE_MS).map { it.trim() }.collectLatest { search(it) }
         }
         viewModelScope.launch {
             playbackController.state
@@ -102,6 +89,45 @@ class DiscoverViewModel @Inject constructor(
                 .collect { (songId, playing) ->
                     _uiState.update { it.copy(activeSongId = songId, isActiveSongPlaying = playing) }
                 }
+        }
+    }
+
+    private var chartJob: Job? = null
+    private var communityJob: Job? = null
+    private var mixesJob: Job? = null
+
+    /**
+     * Loads whichever music sections are still empty. Runs again when the user comes back to the
+     * screen, so a start without a connection does not leave Discover empty for the whole session.
+     */
+    private fun loadMissingMusic() {
+        val state = _uiState.value
+        if ((state.topSongs.isEmpty() || state.artists.isEmpty()) && chartJob?.isActive != true) {
+            chartJob = viewModelScope.launch {
+                // The repository caches the chart, so Home and Discover share one download. Artists come
+                // after it on purpose: they are derived from the same (now cached) chart.
+                musicRepository.getTopSongs(CHART_SIZE).getOrNull()?.let { songs ->
+                    _uiState.update { it.copy(topSongs = songs.take(TOP_SONGS_SHOWN)) }
+                }
+                musicRepository.getTopArtists(ARTIST_LIMIT).getOrNull()?.let { artists ->
+                    _uiState.update { it.copy(artists = artists) }
+                }
+            }
+        }
+        if (state.communityChart == null && communityJob?.isActive != true) {
+            communityJob = viewModelScope.launch {
+                musicRepository.getGenreChart(COMMUNITY_GENRE, CHART_SIZE).getOrNull()?.takeIf { it.isNotEmpty() }?.let { songs ->
+                    _uiState.update { it.copy(communityChart = CommunityChart(COMMUNITY_GENRE, songs)) }
+                }
+            }
+        }
+        if (state.feelings.isEmpty()) loadMixes()
+    }
+
+    private fun loadMixes() {
+        if (mixesJob?.isActive == true) return
+        mixesJob = viewModelScope.launch {
+            musicRepository.getMixes().getOrNull()?.let { mixes -> _uiState.update { it.copy(feelings = mixes) } }
         }
     }
 
@@ -176,15 +202,15 @@ class DiscoverViewModel @Inject constructor(
         }
     }
 
-    /** Back from a profile or people search: follow states may have changed there. */
-    fun refreshPeople() {
-        if (_uiState.value.arePeopleSample || _uiState.value.isLoadingPeople) return
-        viewModelScope.launch { loadPeople(showLoading = false) }
+    /** The screen is visible again: follow states may have changed, and failed sections get another try. */
+    fun refresh() {
+        loadMissingMusic()
+        refreshPeople()
     }
 
-    /** Tapping the selected feeling again clears the selection. */
-    fun onSelectFeeling(feeling: String) {
-        _uiState.update { it.copy(selectedFeeling = if (it.selectedFeeling == feeling) null else feeling) }
+    private fun refreshPeople() {
+        if (_uiState.value.arePeopleSample || _uiState.value.isLoadingPeople) return
+        viewModelScope.launch { loadPeople(showLoading = false) }
     }
 
     private suspend fun search(query: String) {

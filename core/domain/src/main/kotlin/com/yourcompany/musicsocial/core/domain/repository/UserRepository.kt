@@ -64,6 +64,9 @@ interface UserRepository {
     /** People the signed-in user blocked. They are left out of search and suggestions. */
     suspend fun getBlockedIds(): AppResult<Set<String>>
 
+    /** The same people with their profiles, most recently blocked first. */
+    suspend fun getBlockedProfiles(): AppResult<List<UserProfile>>
+
     /**
      * Uploads [jpeg] (already resized by the caller) as the signed-in user's profile photo and saves
      * its address on the profile. Returns the updated profile.

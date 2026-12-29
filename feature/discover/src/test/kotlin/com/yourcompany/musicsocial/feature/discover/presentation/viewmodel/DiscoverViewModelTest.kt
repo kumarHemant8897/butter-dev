@@ -137,15 +137,25 @@ class DiscoverViewModelTest {
     }
 
     @Test
-    fun `selecting a feeling replaces the previous one and reselecting clears it`() {
+    fun `the feelings are the mood mixes`() {
+        music.mixes = listOf(com.yourcompany.musicsocial.core.domain.model.Mix("gym", "Gym", null, null))
+
+        assertEquals(listOf("gym"), signedInViewModel().uiState.value.feelings.map { it.id })
+    }
+
+    @Test
+    fun `sections that failed to load are tried again when the screen comes back`() {
+        music.topSongs = (1..25).map { song(it.toString()) }
+        music.mixes = listOf(com.yourcompany.musicsocial.core.domain.model.Mix("gym", "Gym", null, null))
+        music.failWith = AppError.Network.Unavailable
         val viewModel = signedInViewModel()
-        val feelings = viewModel.uiState.value.feelings
+        assertTrue(viewModel.uiState.value.topSongs.isEmpty())
 
-        viewModel.onSelectFeeling(feelings[1])
-        assertEquals(feelings[1], viewModel.uiState.value.selectedFeeling)
+        music.failWith = null
+        viewModel.refresh()
 
-        viewModel.onSelectFeeling(feelings[1])
-        assertNull(viewModel.uiState.value.selectedFeeling)
+        assertEquals(5, viewModel.uiState.value.topSongs.size)
+        assertEquals(1, viewModel.uiState.value.feelings.size)
     }
 
     // ---- top songs ----------------------------------------------------------------------------

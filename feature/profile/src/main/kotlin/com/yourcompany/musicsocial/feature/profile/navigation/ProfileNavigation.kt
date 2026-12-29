@@ -9,7 +9,9 @@ import com.yourcompany.musicsocial.core.domain.model.Playlist
 import com.yourcompany.musicsocial.core.navigation.ConversationRoute
 import com.yourcompany.musicsocial.core.navigation.SongListKind
 import com.yourcompany.musicsocial.core.navigation.SongListRoute
+import com.yourcompany.musicsocial.core.navigation.BlockedPeopleRoute
 import com.yourcompany.musicsocial.core.navigation.EditProfileRoute
+import com.yourcompany.musicsocial.core.navigation.SettingsRoute
 import com.yourcompany.musicsocial.core.navigation.FollowListRoute
 import com.yourcompany.musicsocial.core.navigation.FollowRequestsRoute
 import com.yourcompany.musicsocial.feature.profile.presentation.screen.FollowListRoute as FollowListRouteScreen
@@ -17,6 +19,8 @@ import com.yourcompany.musicsocial.core.navigation.PeopleSearchRoute
 import com.yourcompany.musicsocial.core.navigation.ProfileGraph
 import com.yourcompany.musicsocial.core.navigation.ProfileRoute
 import com.yourcompany.musicsocial.core.navigation.UserProfileRoute
+import com.yourcompany.musicsocial.feature.profile.presentation.screen.BlockedPeopleRoute as BlockedPeopleRouteScreen
+import com.yourcompany.musicsocial.feature.profile.presentation.screen.SettingsRoute as SettingsRouteScreen
 import com.yourcompany.musicsocial.feature.profile.presentation.screen.EditProfileRoute as EditProfileRouteScreen
 import com.yourcompany.musicsocial.feature.profile.presentation.screen.FollowRequestsRoute as FollowRequestsRouteScreen
 import com.yourcompany.musicsocial.feature.profile.presentation.screen.PeopleSearchRoute as PeopleSearchRouteScreen
@@ -27,8 +31,8 @@ import com.yourcompany.musicsocial.feature.profile.presentation.screen.UserProfi
 private fun Playlist.toRoute() = SongListRoute(kind = SongListKind.PLAYLIST, title = title, id = id)
 
 /**
- * The tab opens the signed-in user's own profile (`ProfileRoute(userId = null)`); Edit profile is a
- * second screen inside the same graph, so the Profile tab stays selected while editing.
+ * The tab opens the signed-in user's own profile (`ProfileRoute(userId = null)`); Edit profile,
+ * Settings and Blocked people are inside the same graph, so the Profile tab stays selected there.
  */
 fun NavGraphBuilder.profileSection(navController: NavController, contentPadding: PaddingValues) {
     navigation<ProfileGraph>(startDestination = ProfileRoute()) {
@@ -36,11 +40,24 @@ fun NavGraphBuilder.profileSection(navController: NavController, contentPadding:
             ProfileRouteScreen(
                 contentPadding = contentPadding,
                 onEditProfile = { navController.navigate(EditProfileRoute) },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
                 onOpenRequests = { navController.navigate(FollowRequestsRoute) },
                 onFindPeople = { navController.navigate(PeopleSearchRoute) },
                 onOpenPlaylist = { navController.navigate(it.toRoute()) },
                 onOpenFollowList = { navController.navigate(it) },
             )
+        }
+        composable<SettingsRoute> {
+            SettingsRouteScreen(
+                contentPadding = contentPadding,
+                onBack = { navController.popBackStack() },
+                onEditProfile = { navController.navigate(EditProfileRoute) },
+                onOpenRequests = { navController.navigate(FollowRequestsRoute) },
+                onOpenBlocked = { navController.navigate(BlockedPeopleRoute) },
+            )
+        }
+        composable<BlockedPeopleRoute> {
+            BlockedPeopleRouteScreen(contentPadding = contentPadding, onBack = { navController.popBackStack() })
         }
         composable<EditProfileRoute> {
             EditProfileRouteScreen(

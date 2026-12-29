@@ -36,5 +36,5 @@ Butter/
 | `app/di/AppModule.kt`, `navigation/{AppNavigation,Screen,BottomNavigation}.kt` | as planned | |
 | additional | `core:sample`, `build-logic/` | sample data for testing; shared build configuration |
 
-Package root: `com.yourcompany.musicsocial` (placeholder). **The applicationId cannot change after the first Play Store
-release**, so replace it (and the package) before publishing.
+Package root: `com.yourcompany.musicsocial` (code only, users never see it). The app itself is identified by the
+`applicationId` `io.github.kumarhemant8897.butter`, which **cannot change after the first Play Store release**.

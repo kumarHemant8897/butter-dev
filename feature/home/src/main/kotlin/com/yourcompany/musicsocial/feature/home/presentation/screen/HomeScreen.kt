@@ -23,7 +23,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
+import com.yourcompany.musicsocial.core.designsystem.component.UserAvatar
+import com.yourcompany.musicsocial.core.domain.model.DailySong
 import com.yourcompany.musicsocial.core.domain.model.Mix
+import com.yourcompany.musicsocial.core.domain.model.UserSummary
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,6 +100,7 @@ internal fun HomeRoute(
             onOpenSearch = onOpenSearch,
             onChartSongClick = viewModel::onChartSongClick,
             onRecentSongClick = viewModel::onRecentSongClick,
+            onDailySongClick = viewModel::onDailySongClick,
             onRetryChart = viewModel::onRetryChart,
             onOpenUrl = uriHandler::openUri,
             onOpenChart = { title -> onOpenSongList(SongListRoute(kind = SongListKind.CHART, title = title)) },
@@ -106,6 +113,7 @@ internal data class HomeActions(
     val onOpenSearch: () -> Unit = {},
     val onChartSongClick: (Int) -> Unit = {},
     val onRecentSongClick: (Int) -> Unit = {},
+    val onDailySongClick: (Int) -> Unit = {},
     val onRetryChart: () -> Unit = {},
     val onOpenUrl: (String) -> Unit = {},
     /** Opens the whole chart; the argument is the list title. */
@@ -137,6 +145,8 @@ internal fun HomeScreen(
             )
         }
 
+        dailySection(state, actions)
+
         if (state.recentlyPlayed.isNotEmpty()) {
             item(key = "orbit-title") { SectionHeader(stringResource(R.string.home_section_orbit)) }
             item(key = "orbit") {
@@ -161,7 +171,7 @@ internal fun HomeScreen(
         chartSections(state, actions)
         mixSection(state.mixes, actions)
 
-        val hasPreviews = state.mixes.isNotEmpty() || (state.chart as? ChartState.Content)?.songs?.isNotEmpty() == true
+        val hasPreviews = state.mixes.isNotEmpty() || !state.dailySongs.isNullOrEmpty() || (state.chart as? ChartState.Content)?.songs?.isNotEmpty() == true
         if (hasPreviews) {
             item(key = "credit") {
                 Text(
@@ -170,6 +180,93 @@ internal fun HomeScreen(
                     color = ButterTheme.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),
                 )
+            }
+        }
+    }
+}
+
+/** Songs of the day. Hidden until loaded; without any pick yet it explains how to make one. */
+private fun LazyListScope.dailySection(state: HomeUiState, actions: HomeActions) {
+    val picks = state.dailySongs ?: return
+    item(key = "daily-title") { SectionHeader(stringResource(R.string.home_section_daily)) }
+    if (picks.isNotEmpty()) {
+        item(key = "daily") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                itemsIndexed(picks, key = { _, pick -> "daily-${pick.user.id}" }) { index, pick ->
+                    DailySongCard(pick, isMine = pick.user.id == state.myUserId, state = state, onPlay = { actions.onDailySongClick(index) }, onOpenUrl = actions.onOpenUrl)
+                }
+            }
+        }
+    }
+    if (picks.none { it.user.id == state.myUserId }) {
+        item(key = "daily-hint") {
+            Text(
+                stringResource(R.string.home_daily_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = ButterTheme.colors.textSecondary,
+                modifier = Modifier.padding(start = Spacing.screenHorizontal, end = Spacing.screenHorizontal, top = if (picks.isEmpty()) 0.dp else Spacing.md),
+            )
+        }
+    }
+}
+
+/** Who picked it, the cover, the song, and the Apple Music link every preview needs. */
+@Composable
+private fun DailySongCard(pick: DailySong, isMine: Boolean, state: HomeUiState, onPlay: () -> Unit, onOpenUrl: (String) -> Unit) {
+    val song = pick.song
+    val isPlaying = song.id == state.activeSongId && state.isActiveSongPlaying
+    val playLabel = stringResource(if (isPlaying) R.string.home_pause else R.string.home_play, song.title)
+    Column(Modifier.width(CARD_WIDTH)) {
+        Column(Modifier.clickable(role = Role.Button, onClickLabel = playLabel, onClick = onPlay)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                UserAvatar(name = pick.user.displayName, imageUrl = pick.user.avatarUrl, size = 24.dp)
+                Spacer(Modifier.width(Spacing.sm))
+                Text(
+                    if (isMine) stringResource(R.string.home_daily_you) else pick.user.displayName,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Box(Modifier.size(CARD_WIDTH)) {
+                Artwork(
+                    imageUrl = song.artworkUrl,
+                    contentDescription = null,
+                    shape = AppShapes.Card,
+                    tint = ArtworkTint.forKey(song.id),
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(Spacing.sm).size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(if (isPlaying) AppIcons.Pause else AppIcons.Play),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(top = Spacing.sm)) {
+                Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artistNames, style = MaterialTheme.typography.bodySmall, color = ButterTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            song.externalUrl?.let { url ->
+                IconButton(onClick = { onOpenUrl(url) }) {
+                    Icon(
+                        painterResource(AppIcons.ArrowUpRight),
+                        contentDescription = stringResource(R.string.home_open_apple_music, song.title),
+                        tint = ButterTheme.colors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
@@ -370,6 +467,9 @@ private fun HomeScreenPreview() {
                 isOffline = false,
                 chart = ChartState.Content(songs),
                 recentlyPlayed = songs.take(3),
+                dailySongs = songs.take(2).mapIndexed { i, song ->
+                    DailySong(UserSummary("u$i", "friend$i", "Friend $i", null), song, java.time.Instant.EPOCH)
+                },
                 activeSongId = songs[1].id,
                 isActiveSongPlaying = true,
             ),

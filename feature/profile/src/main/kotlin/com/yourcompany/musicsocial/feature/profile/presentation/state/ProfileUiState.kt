@@ -5,6 +5,7 @@ import com.yourcompany.musicsocial.core.domain.model.Artist
 import com.yourcompany.musicsocial.core.domain.model.Playlist
 import com.yourcompany.musicsocial.core.domain.model.Relationship
 import com.yourcompany.musicsocial.core.domain.model.Song
+import com.yourcompany.musicsocial.core.domain.model.TasteMatch
 import com.yourcompany.musicsocial.core.domain.model.UserProfile
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.navigation.ConversationRoute
@@ -27,7 +28,6 @@ sealed interface ProfileUiState {
         val library: LibraryLists = LibraryLists(),
         val requestCount: Int = 0,
         val sample: SampleSections? = null,
-        val isSigningOut: Boolean = false,
         val isCreatePlaylistOpen: Boolean = false,
         val isCreatingPlaylist: Boolean = false,
         val actionError: AppError? = null,
@@ -69,6 +69,8 @@ sealed interface UserProfileUiState {
         val isReporting: Boolean = false,
         /** A report was sent; shown as a short thank-you. */
         val reportSent: Boolean = false,
+        /** Null while loading, when there is too little to compare, or without an approved follow. */
+        val tasteMatch: TasteMatch? = null,
     ) : UserProfileUiState
 }
 

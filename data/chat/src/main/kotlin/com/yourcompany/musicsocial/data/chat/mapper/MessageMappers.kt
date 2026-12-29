@@ -10,6 +10,7 @@ import com.yourcompany.musicsocial.core.domain.model.DeliveryStatus
 import com.yourcompany.musicsocial.core.domain.model.LastMessagePreview
 import com.yourcompany.musicsocial.core.domain.model.Message
 import com.yourcompany.musicsocial.core.domain.model.MessageContent
+import com.yourcompany.musicsocial.core.domain.model.MessageReaction
 import com.yourcompany.musicsocial.core.domain.model.UserSummary
 import com.yourcompany.musicsocial.core.network.parseSupabaseTimestamp
 import com.yourcompany.musicsocial.data.chat.datasource.ConversationRowDto
@@ -45,6 +46,7 @@ fun MessageDto.toDomainOrNull(otherMembersLastReadAt: List<Instant?>): Message? 
         sentAt = sentAt,
         editedAt = parseSupabaseTimestamp(editedAt),
         status = if (readByAnyone) DeliveryStatus.READ else DeliveryStatus.SENT,
+        reactions = if (deletedAt != null) emptyList() else reactions.map { MessageReaction(it.userId, it.emoji) },
     )
 }
 

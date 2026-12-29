@@ -25,7 +25,34 @@ class PlayerViewModelTest {
     private val playlists = FakePlaylistRepository()
     private val chats = com.yourcompany.musicsocial.core.testing.fake.FakeChatRepository()
     private val music = com.yourcompany.musicsocial.core.testing.fake.FakeMusicRepository()
-    private val viewModel by lazy { PlayerViewModel(playback, library, playlists, chats, music) }
+    private val viewModel by lazy { PlayerViewModel(playback, library, playlists, chats, music, daily) }
+    private val daily = com.yourcompany.musicsocial.core.testing.fake.FakeDailySongRepository()
+
+    @Test
+    fun `the playing song becomes my song of the day and a second tap takes it back`() {
+        playback.play(listOf(song), 0)
+
+        viewModel.onToggleDailySong()
+        assertEquals(song.id, viewModel.myDailySongId.value)
+
+        viewModel.onToggleDailySong()
+        assertEquals(null, viewModel.myDailySongId.value)
+
+        daily.failWith = AppError.Network.Unavailable
+        viewModel.onToggleDailySong()
+        assertEquals(AppError.Network.Unavailable, viewModel.libraryError.value)
+    }
+
+    @Test
+    fun `when chats cannot be loaded the share sheet stays open for sharing a picture`() {
+        playback.play(listOf(song), 0)
+        chats.failWith = AppError.Network.Unavailable
+
+        viewModel.onOpenShare()
+
+        assertEquals(true, viewModel.shareUi.value.isSheetOpen)
+        assertEquals(AppError.Network.Unavailable, viewModel.shareUi.value.error)
+    }
 
     @Test
     fun `share lists my chats and sends the playing song into the one picked`() {

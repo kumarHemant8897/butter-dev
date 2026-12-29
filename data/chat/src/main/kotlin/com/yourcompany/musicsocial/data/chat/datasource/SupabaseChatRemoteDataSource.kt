@@ -135,6 +135,28 @@ internal class SupabaseChatRemoteDataSource @Inject constructor(
                 filter {
                     eq("conversation_id", conversationId)
                     eq("user_id", me)
+                    or {
+                        exact("last_read_at", null)
+                        lt("last_read_at", upToCreatedAt)
+                    }
+                }
+            }
+        }.map { }
+
+    override suspend fun upsertReaction(messageId: String, emoji: String): AppResult<Unit> =
+        supabase.call(logger, "chat.react") { client ->
+            client.from(REACTIONS).upsert(ReactionRow(messageId, client.requireUserId(), emoji)) {
+                onConflict = "message_id,user_id"
+            }
+        }.map { }
+
+    override suspend fun deleteReaction(messageId: String): AppResult<Unit> =
+        supabase.call(logger, "chat.unreact") { client ->
+            val me = client.requireUserId()
+            client.from(REACTIONS).delete {
+                filter {
+                    eq("message_id", messageId)
+                    eq("user_id", me)
                 }
             }
         }.map { }
@@ -197,12 +219,21 @@ internal class SupabaseChatRemoteDataSource @Inject constructor(
         @SerialName("last_read_at") val lastReadAt: String? = null,
     )
 
+    @Serializable
+    private data class ReactionRow(
+        @SerialName("message_id") val messageId: String,
+        @SerialName("user_id") val userId: String,
+        val emoji: String,
+    )
+
     private companion object {
+        const val REACTIONS = "message_reactions"
         const val MESSAGES = "messages"
         const val MEMBERS = "conversation_members"
         val MESSAGE_COLUMNS = Columns.raw(
             "id,conversation_id,sender_id,client_id,kind,body,created_at,edited_at,deleted_at," +
-                "song:message_songs(song_id,title,artist_names,album_title,artwork_url,external_url,duration_ms)",
+                "song:message_songs(song_id,title,artist_names,album_title,artwork_url,external_url,duration_ms)," +
+                "reactions:message_reactions(user_id,emoji)",
         )
     }
 }

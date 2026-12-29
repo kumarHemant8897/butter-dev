@@ -216,6 +216,15 @@ internal class SupabaseUserRemoteDataSource @Inject constructor(
                 .mapTo(HashSet()) { it.blockedId }
         }
 
+    override suspend fun getBlockedProfiles(): AppResult<List<ProfileDto>> =
+        supabase.call(logger, "blocks.profiles") { client ->
+            val me = client.requireUserId()
+            client.from(BLOCKS).select(BLOCKED_PROFILE_COLUMNS) {
+                filter { eq("blocker_id", me) }
+                order("created_at", Order.DESCENDING)
+            }.decodeList<BlockedProfileRow>().map { it.person }
+        }
+
     override suspend fun insertReport(targetUserId: String, reason: String, details: String?): AppResult<Unit> =
         supabase.call(logger, "reports.insert") { client ->
             client.from(REPORTS).insert(ReportRow(reporterId = client.requireUserId(), targetUserId = targetUserId, reason = reason, details = details))
@@ -256,6 +265,9 @@ internal class SupabaseUserRemoteDataSource @Inject constructor(
     private data class FollowPersonRow(val person: ProfileDto)
 
     @Serializable
+    private data class BlockedProfileRow(val person: ProfileDto)
+
+    @Serializable
     private data class BlockRow(
         @SerialName("blocker_id") val blockerId: String,
         @SerialName("blocked_id") val blockedId: String,
@@ -290,6 +302,7 @@ internal class SupabaseUserRemoteDataSource @Inject constructor(
 
         /** The requester's profile is embedded through the requester_id foreign key. */
         val INCOMING_REQUEST_COLUMNS: Columns = Columns.raw("created_at,requester:profiles!follow_requests_requester_id_fkey($PROFILE_FIELDS)")
+        val BLOCKED_PROFILE_COLUMNS: Columns = Columns.raw("created_at,person:profiles!blocks_blocked_id_fkey($PROFILE_FIELDS)")
         private const val MAX_INCOMING_REQUESTS = 100L
 
         /**

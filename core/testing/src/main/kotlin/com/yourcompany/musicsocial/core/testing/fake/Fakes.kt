@@ -31,11 +31,15 @@ import com.yourcompany.musicsocial.core.domain.model.FollowStatus
 import com.yourcompany.musicsocial.core.domain.model.LibraryKind
 import com.yourcompany.musicsocial.core.domain.model.Message
 import com.yourcompany.musicsocial.core.domain.model.MessageContent
+import com.yourcompany.musicsocial.core.domain.model.MessageReaction
 import com.yourcompany.musicsocial.core.domain.model.OutgoingMessage
 import com.yourcompany.musicsocial.core.domain.model.Relationship
 import com.yourcompany.musicsocial.core.domain.model.ReportReason
 import com.yourcompany.musicsocial.core.domain.repository.ChatRepository
 import com.yourcompany.musicsocial.core.domain.repository.LibraryRepository
+import com.yourcompany.musicsocial.core.domain.repository.DailySongRepository
+import com.yourcompany.musicsocial.core.domain.model.DailySong
+import com.yourcompany.musicsocial.core.domain.model.TasteMatch
 import com.yourcompany.musicsocial.core.domain.repository.PlaylistRepository
 import com.yourcompany.musicsocial.core.domain.model.Playlist
 import com.yourcompany.musicsocial.core.domain.model.PlaylistDetail
@@ -95,6 +99,46 @@ class FakeAuthRepository(initial: AuthState = AuthState.Initializing) : AuthRepo
         signOutCount++
         state.value = AuthState.SignedOut
         return AppResult.Success(Unit)
+    }
+
+    var deleteAccountResult: AppResult<Unit> = AppResult.Success(Unit)
+    var deleteAccountCount = 0
+        private set
+
+    override suspend fun deleteAccount(): AppResult<Unit> {
+        deleteAccountCount++
+        if (deleteAccountResult is AppResult.Success) state.value = AuthState.SignedOut
+        return deleteAccountResult
+    }
+
+    override val isRecoveringPassword = MutableStateFlow(false)
+    val resetEmails = mutableListOf<String>()
+    val newPasswords = mutableListOf<String>()
+
+    /** Answer of every password reset call. */
+    var passwordResult: AppResult<Unit> = AppResult.Success(Unit)
+
+    override suspend fun sendPasswordReset(email: String): AppResult<Unit> {
+        resetEmails += email
+        return passwordResult
+    }
+
+    override suspend fun openPasswordReset(code: String): AppResult<Unit> {
+        if (passwordResult is AppResult.Success) {
+            isRecoveringPassword.value = true
+            state.value = AuthState.SignedIn("me", null)
+        }
+        return passwordResult
+    }
+
+    override suspend fun updatePassword(newPassword: String): AppResult<Unit> {
+        newPasswords += newPassword
+        if (passwordResult is AppResult.Success) isRecoveringPassword.value = false
+        return passwordResult
+    }
+
+    override fun endPasswordRecovery() {
+        isRecoveringPassword.value = false
     }
 }
 
@@ -237,6 +281,12 @@ class FakePlaybackController : PlaybackController {
     override fun stop() {
         stopCount++
     }
+
+    override fun reset() {
+        stop()
+        _state.value = PlaybackState()
+        _recent.value = emptyList()
+    }
 }
 
 /**
@@ -368,6 +418,8 @@ class FakeUserRepository(
 
     override suspend fun getBlockedIds(): AppResult<Set<String>> = result { AppResult.Success(blocked.toSet()) }
 
+    override suspend fun getBlockedProfiles(): AppResult<List<UserProfile>> = result { AppResult.Success(blocked.mapNotNull { profiles[it] }) }
+
     val uploadedAvatars = mutableListOf<ByteArray>()
 
     override suspend fun uploadAvatar(jpeg: ByteArray): AppResult<UserProfile> = result {
@@ -416,6 +468,49 @@ class FakeLibraryRepository(private val meId: String = "me") : LibraryRepository
         songs[meId to kind]?.removeAll { it.id == songId }
         return refreshMine()
     }
+
+    val tasteMatches: MutableMap<String, TasteMatch> = mutableMapOf()
+
+    override suspend fun getTasteMatch(userId: String): AppResult<TasteMatch?> =
+        failWith?.let { AppResult.Failure(it) } ?: AppResult.Success(tasteMatches[userId])
+
+    override fun clearMine() {
+        _mine.value = emptyMap()
+    }
+}
+
+/** In-memory [DailySongRepository]. [others] are the picks of followed people. */
+class FakeDailySongRepository(private val me: UserSummary = UserSummary("me", "me", "Me", null)) : DailySongRepository {
+    var others: List<DailySong> = emptyList()
+    var mine: DailySong? = null
+    var failWith: AppError? = null
+
+    private val _myPickId = MutableStateFlow<String?>(null)
+    override val myPickId: StateFlow<String?> = _myPickId
+
+    override suspend fun getFeed(): AppResult<List<DailySong>> {
+        failWith?.let { return AppResult.Failure(it) }
+        _myPickId.value = mine?.song?.id
+        return AppResult.Success(listOfNotNull(mine) + others)
+    }
+
+    override suspend fun pick(song: Song): AppResult<Unit> {
+        failWith?.let { return AppResult.Failure(it) }
+        mine = DailySong(me, song, java.time.Instant.parse("2026-11-11T10:00:00Z"))
+        _myPickId.value = song.id
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun removePick(songId: String): AppResult<Unit> {
+        failWith?.let { return AppResult.Failure(it) }
+        mine = null
+        _myPickId.value = null
+        return AppResult.Success(Unit)
+    }
+
+    override fun clear() {
+        _myPickId.value = null
+    }
 }
 
 /** In-memory [ChatRepository]. Push live messages with [emitLive]. */
@@ -440,8 +535,13 @@ class FakeChatRepository(private val meId: String = "me") : ChatRepository {
     }
 
     override suspend fun getMessages(conversationId: String, page: PageRequest): AppResult<Page<Message>> =
-        failWith?.let { AppResult.Failure(it) }
-            ?: AppResult.Success(Page(messages[conversationId].orEmpty().sortedByDescending { it.sentAt }.take(page.limit), nextCursor = null))
+        failWith?.let { AppResult.Failure(it) } ?: run {
+            // The cursor is simply how many messages were already read.
+            val from = page.cursor?.toInt() ?: 0
+            val all = messages[conversationId].orEmpty().sortedByDescending { it.sentAt }
+            val items = all.drop(from).take(page.limit)
+            AppResult.Success(Page(items, nextCursor = (from + items.size).takeIf { it < all.size }?.toString()))
+        }
 
     override fun observeNewMessages(conversationId: String): Flow<Message> = live.filter { it.conversationId == conversationId }
 
@@ -468,8 +568,29 @@ class FakeChatRepository(private val meId: String = "me") : ChatRepository {
         return AppResult.Success(stored)
     }
 
-    override suspend fun markRead(conversationId: String): AppResult<Unit> {
+    /** The time passed with each [markedRead] entry. */
+    val markedReadUpTo = mutableListOf<java.time.Instant>()
+
+    override suspend fun markRead(conversationId: String, upTo: java.time.Instant): AppResult<Unit> {
         markedRead += conversationId
+        markedReadUpTo += upTo
+        return AppResult.Success(Unit)
+    }
+
+    /** Message id to emoji (null = removed), in order. */
+    val reactionRequests = mutableListOf<Pair<String, String?>>()
+
+    override suspend fun setReaction(messageId: String, emoji: String?): AppResult<Unit> {
+        failWith?.let { return AppResult.Failure(it) }
+        reactionRequests += messageId to emoji
+        messages.values.forEach { list ->
+            list.replaceAll { message ->
+                if (message.id != messageId) message
+                else message.copy(
+                    reactions = message.reactions.filterNot { it.userId == meId } + listOfNotNull(emoji?.let { MessageReaction(meId, it) }),
+                )
+            }
+        }
         return AppResult.Success(Unit)
     }
 

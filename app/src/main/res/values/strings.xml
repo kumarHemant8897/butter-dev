@@ -6,4 +6,7 @@
     <string name="nav_player">Player</string>
     <string name="nav_chats">Chats</string>
     <string name="nav_profile">Profile</string>
+    <string name="link_reset_expired">That reset link has expired or was opened on another phone. Ask for a new one.</string>
+    <string name="link_person_not_found">That person isn\'t on Butter.</string>
+    <string name="link_failed">Couldn\'t open that link. Check your connection and try again.</string>
 </resources>

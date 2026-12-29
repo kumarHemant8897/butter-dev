@@ -35,7 +35,18 @@ class ProfileViewModelTest {
 
     @Suppress("TestFunctionName")
     private fun ProfileViewModel(auth: FakeAuthRepository, users: FakeUserRepository) =
-        com.yourcompany.musicsocial.feature.profile.presentation.viewmodel.ProfileViewModel(auth, users, library, playlists, playback)
+        com.yourcompany.musicsocial.feature.profile.presentation.viewmodel.ProfileViewModel(auth, users, library, playlists, playback, com.yourcompany.musicsocial.core.domain.link.InviteLinks("https://butter.example"))
+
+    @Test
+    fun `a refresh in the background keeps the New playlist dialog open`() {
+        val viewModel = ProfileViewModel(FakeAuthRepository(AuthState.SignedIn("me", null)), users)
+        viewModel.onNewPlaylist()
+
+        viewModel.refresh()
+
+        assertTrue(content(viewModel).isCreatePlaylistOpen)
+        assertEquals("https://butter.example/?u=hemant", viewModel.inviteLink("hemant"))
+    }
 
     private val playlists = com.yourcompany.musicsocial.core.testing.fake.FakePlaylistRepository(meId = "me")
 
@@ -135,17 +146,6 @@ class ProfileViewModelTest {
         val state = content(viewModel)
         assertEquals("Hemant Kumar", state.profile.displayName)
         assertNotNull(state.sample)
-    }
-
-    @Test
-    fun `sign out calls the repository once`() {
-        val auth = FakeAuthRepository(AuthState.SignedIn("me", null))
-        val viewModel = ProfileViewModel(auth, users)
-
-        viewModel.onSignOut()
-        viewModel.onSignOut()
-
-        assertEquals(1, auth.signOutCount)
     }
 
     @Test

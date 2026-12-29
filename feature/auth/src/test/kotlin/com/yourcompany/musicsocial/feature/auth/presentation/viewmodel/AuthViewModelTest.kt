@@ -143,4 +143,47 @@ class AuthViewModelTest {
         assertEquals("", state.password)
         assertEquals(AuthMode.SIGN_UP, state.mode)
     }
+
+    @Test
+    fun `forgot password emails a link and returns to sign-in without saying whether the account exists`() {
+        viewModel.onModeChange(AuthMode.FORGOT_PASSWORD)
+        viewModel.onEmailChange(" luna@example.com ")
+
+        viewModel.onSubmit()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("luna@example.com"), auth.resetEmails)
+        assertEquals(AuthMode.SIGN_IN, state.mode)
+        assertEquals(AuthNotice.RESET_EMAIL_SENT, state.notice)
+        assertEquals("luna@example.com", state.email)
+    }
+
+    @Test
+    fun `forgot password needs a valid email and shows a failure`() {
+        viewModel.onModeChange(AuthMode.FORGOT_PASSWORD)
+        viewModel.onEmailChange("nope")
+        viewModel.onSubmit()
+        assertEquals(Validated.Rule.INVALID_FORMAT, viewModel.uiState.value.emailError)
+        assertEquals(emptyList<String>(), auth.resetEmails)
+
+        auth.passwordResult = AppResult.Failure(AppError.Network.Unavailable)
+        viewModel.onEmailChange("luna@example.com")
+        viewModel.onSubmit()
+        assertEquals(AppError.Network.Unavailable, viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isSubmitting)
+    }
+
+    @Test
+    fun `a new password is checked, saved and ends recovery`() {
+        auth.isRecoveringPassword.value = true
+        val newPassword = NewPasswordViewModel(auth, ValidatePasswordUseCase())
+
+        newPassword.onSubmit()
+        assertEquals(Validated.Rule.BLANK, newPassword.uiState.value.passwordError)
+
+        newPassword.onPasswordChange("a-better-secret")
+        newPassword.onSubmit()
+        assertEquals(listOf("a-better-secret"), auth.newPasswords)
+        assertFalse(auth.isRecoveringPassword.value)
+    }
 }

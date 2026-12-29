@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,7 +56,9 @@ class PeopleSearchViewModel @Inject constructor(
     init {
         @OptIn(FlowPreview::class)
         viewModelScope.launch {
-            queries.debounce(SEARCH_DEBOUNCE_MS).map { it.trim() }.distinctUntilChanged().collectLatest { search(it) }
+            // No distinctUntilChanged: every change shows the spinner, so every change must also end in a
+            // search, or a trailing space would leave it spinning.
+            queries.debounce(SEARCH_DEBOUNCE_MS).map { it.trim() }.collectLatest { search(it) }
         }
     }
 

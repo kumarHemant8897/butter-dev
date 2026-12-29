@@ -7,6 +7,10 @@ import com.yourcompany.musicsocial.core.network.SupabaseClientProvider
 import com.yourcompany.musicsocial.core.network.call
 import com.yourcompany.musicsocial.core.network.requireUserId
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
@@ -22,7 +26,17 @@ internal interface LibraryRemoteDataSource {
     suspend fun insert(row: LibrarySongDto): AppResult<Unit>
 
     suspend fun delete(kind: String, songId: String): AppResult<Unit>
+
+    suspend fun getTasteMatch(userId: String): AppResult<TasteMatchDto?>
 }
+
+/** The one row of `taste_match()`. [score] is null when there is too little to compare. */
+@Serializable
+internal data class TasteMatchDto(
+    val score: Int? = null,
+    @SerialName("shared_songs") val sharedSongs: Int = 0,
+    @SerialName("shared_artists") val sharedArtists: List<String> = emptyList(),
+)
 
 @Serializable
 internal data class LibraryKeyDto(
@@ -72,6 +86,11 @@ internal class SupabaseLibraryRemoteDataSource @Inject constructor(
             // The row must name the signed-in user; RLS rejects anything else.
             client.from(TABLE).insert(row.copy(userId = client.requireUserId()))
         }.map { }
+
+    override suspend fun getTasteMatch(userId: String): AppResult<TasteMatchDto?> =
+        supabase.call(logger, "library.tasteMatch") { client ->
+            client.postgrest.rpc("taste_match", buildJsonObject { put("other_user", userId) }).decodeList<TasteMatchDto>().firstOrNull()
+        }
 
     override suspend fun delete(kind: String, songId: String): AppResult<Unit> =
         supabase.call(logger, "library.delete") { client ->

@@ -36,15 +36,22 @@ android {
     namespace = "com.yourcompany.musicsocial"
 
     defaultConfig {
-        // Placeholder. The applicationId cannot change after the first Play Store release.
-        applicationId = "com.yourcompany.musicsocial"
-        versionCode = 2
-        versionName = "0.2.0"
+        // Permanent: another id is another app, so installed copies would not update. The code
+        // package (namespace above) is independent of it.
+        applicationId = "io.github.kumarhemant8897.butter"
+        versionCode = 4
+        versionName = "0.3.1"
     }
 
     buildFeatures {
         buildConfig = true
     }
+
+    // Optional https address of the hosted web/invite page. Without it invites carry the username only.
+    defaultConfig.buildConfigField("String", "INVITE_WEB_URL", quoted(secret("INVITE_WEB_URL")))
+
+    // Optional https address of the hosted web/privacy page. Without it the app shows no privacy link.
+    defaultConfig.buildConfigField("String", "PRIVACY_POLICY_URL", quoted(secret("PRIVACY_POLICY_URL")))
 
     flavorDimensions += "environment"
     productFlavors {

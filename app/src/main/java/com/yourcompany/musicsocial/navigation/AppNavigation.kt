@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -45,6 +46,9 @@ fun MusicSocialAppShell(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     shellViewModel: ShellViewModel = hiltViewModel(),
+    /** From an invite link: opened once, then [onProfileOpened]. */
+    openProfileId: String? = null,
+    onProfileOpened: () -> Unit = {},
 ) {
     val playback by shellViewModel.playback.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -52,6 +56,14 @@ fun MusicSocialAppShell(
     // A conversation needs the whole height for the thread and the keyboard.
     val inConversation = backStackEntry?.destination?.hasRoute(ConversationRoute::class) == true
     val song = playback.song
+    // Waits for the first destination: before that the NavHost has no graph to navigate in.
+    val isReady = backStackEntry != null
+    LaunchedEffect(openProfileId, isReady) {
+        if (openProfileId != null && isReady) {
+            onProfileOpened()
+            navController.navigate(UserProfileRoute(openProfileId)) { launchSingleTop = true }
+        }
+    }
 
     Scaffold(
         modifier = modifier,

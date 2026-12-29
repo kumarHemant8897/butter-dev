@@ -24,7 +24,16 @@ data class Message(
     val sentAt: Instant,
     val editedAt: Instant?,
     val status: DeliveryStatus,
+    /** At most one per member. */
+    val reactions: List<MessageReaction> = emptyList(),
 )
+
+data class MessageReaction(val userId: String, val emoji: String) {
+    companion object {
+        /** What the picker offers. Matches the message_reactions.emoji CHECK constraint. */
+        val CHOICES = listOf("❤️", "🔥", "😂", "😮", "😢", "👏")
+    }
+}
 
 sealed interface MessageContent {
     data class Text(val body: String) : MessageContent

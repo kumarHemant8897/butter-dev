@@ -124,4 +124,35 @@
     <string name="profile_error_username_dots">A dot can\'t start, end or repeat</string>
     <string name="profile_error_username_taken">That username is taken</string>
     <string name="profile_error_bio_long">Use at most 160 characters</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_profile">Your profile</string>
+    <string name="settings_section_people">People</string>
+    <string name="settings_section_account">Account</string>
+    <string name="settings_change_password">Change password</string>
+    <string name="settings_current_password">Current password</string>
+    <string name="settings_new_password">New password</string>
+    <string name="settings_password_changed">Password changed</string>
+    <string name="settings_password_rule">Use at least 8 characters</string>
+    <string name="settings_password_wrong">Your current password isn\'t right.</string>
+    <string name="settings_password_same">Choose a password that\'s different from the current one.</string>
+    <string name="settings_password_weak">That password is too easy to guess. Try a longer one.</string>
+    <string name="settings_blocked">Blocked people</string>
+    <string name="settings_blocked_empty_title">You haven\'t blocked anyone</string>
+    <string name="settings_blocked_empty_message">People you block show up here, so you can unblock them later.</string>
+    <string name="profile_privacy_policy">Privacy policy</string>
+    <string name="profile_delete_account">Delete account</string>
+    <string name="profile_delete_running">Deleting…</string>
+    <string name="profile_delete_title">Delete your account?</string>
+    <string name="profile_delete_message">This removes your profile, photos, playlists, liked and saved songs, followers and messages. Your one-to-one chats disappear for the other person too. It can\'t be undone.</string>
+    <string name="profile_delete_word">DELETE</string>
+    <string name="profile_delete_type">Type %1$s to confirm</string>
+    <string name="profile_invite">Invite a friend</string>
+    <string name="profile_invite_text">Join me on Butter and share music with me. I\'m @%1$s there: search for me in the app.</string>
+    <string name="profile_invite_text_link">Join me on Butter and share music with me. I\'m @%1$s: %2$s</string>
+    <string name="profile_taste_match">%1$d%% taste match</string>
+    <string name="profile_shared_artists">You and %1$s both love %2$s</string>
+    <plurals name="profile_shared_songs">
+        <item quantity="one">%1$d song in common</item>
+        <item quantity="other">%1$d songs in common</item>
+    </plurals>
 </resources>

@@ -4,7 +4,7 @@ A music-first social app for Android: listen, follow friends, swap songs in chat
 Built with Kotlin, Jetpack Compose and Supabase. Visual language: **Afterglow** (dark, violet for action, lime for presence).
 
 > Status: **Phase 4 done, in testing.** A signed test build (`v0.2.0`, 22 November 2026: "More like this" on the Player
-> and mood mixes on Home) runs against a hosted Supabase project and is being shared with testers. Push notifications are next. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)
+> and mood mixes on Home; v0.3.1 is built but not released) runs against a hosted Supabase project and is being shared with testers. Push notifications are next. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)
 > for exactly what works and what was verified on a device.
 
 ## Screenshots
@@ -25,10 +25,14 @@ iTunes; songs open in Apple Music.
   lock-screen and notification controls.
 - **Library:** like and save songs, and create playlists. Approved followers can see them.
 - **People:** search, profiles, follow requests that need approval, followers/following lists, profile photos.
-- **Chat:** real-time one-to-one and group chats. Share a song into a chat and play it from there.
+- **Chat:** real-time one-to-one and group chats. Share a song into a chat and play it from there. React to
+  messages with an emoji.
+- **Sharing:** pick a song of the day for your followers, see your taste match with people you follow, share a song as a
+  picture and invite friends.
 - **Safety:** block and report people. Database rules (Row Level Security) decide who can see and send what; they are
   tested in `backend/supabase/tests/`.
-- **Coming next:** push notifications, password reset, account deletion. Order and scope: [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Settings:** edit profile, change password, blocked people, sign out, and delete the account with everything in it.
+- **Coming next:** push notifications. Order and scope: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Technology
 
@@ -62,7 +66,7 @@ copy local.properties.example local.properties   # then edit; see "Backend confi
 .\gradlew.bat installDevDebug
 
 # 3. Launch (or tap the app icon)
-adb shell am start -n com.yourcompany.musicsocial.dev.debug/com.yourcompany.musicsocial.MainActivity
+adb shell am start -n io.github.kumarhemant8897.butter.dev.debug/com.yourcompany.musicsocial.MainActivity
 ```
 
 In Android Studio: open this folder, choose the `devDebug` build variant, press Run.
@@ -78,6 +82,7 @@ The app runs **without any Supabase credentials**; it shows a "Backend not conne
    SUPABASE_ANON_KEY=YOUR-PUBLISHABLE-OR-ANON-KEY
    ```
    Production values use `PROD_SUPABASE_URL` / `PROD_SUPABASE_ANON_KEY`. In CI set the same names as environment variables.
+   Optional: `INVITE_WEB_URL`, the https address where you host `web/invite/index.html`, makes invites tappable links.
 4. Apply the database schema: see [backend/supabase/README.md](backend/supabase/README.md).
 
 **Never** put a `service_role` / secret key in the app. The build fails if it detects one.

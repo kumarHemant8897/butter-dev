@@ -34,6 +34,8 @@ file_size_limit = "10MiB"
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
+# Where the password reset email may send people. Add the same address in the hosted dashboard.
+additional_redirect_urls = ["butter://reset-password"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true

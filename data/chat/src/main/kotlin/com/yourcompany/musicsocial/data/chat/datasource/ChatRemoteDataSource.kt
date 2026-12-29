@@ -35,8 +35,13 @@ interface ChatRemoteDataSource {
     /** One message with its song, or null when it is not visible. */
     suspend fun getMessage(messageId: String): AppResult<MessageDto?>
 
-    /** Moves the caller's read cursor forward; drives "read" ticks for other members. */
+    /** Moves the caller's read cursor forward (never back); drives "read" ticks for other members. */
     suspend fun markRead(conversationId: String, upToCreatedAt: String): AppResult<Unit>
+
+    /** Inserts or replaces the caller's reaction. */
+    suspend fun upsertReaction(messageId: String, emoji: String): AppResult<Unit>
+
+    suspend fun deleteReaction(messageId: String): AppResult<Unit>
 
     fun currentUserId(): String?
 
@@ -100,7 +105,12 @@ data class MessageDto(
     @SerialName("deleted_at") val deletedAt: String? = null,
     /** Present for kind "song". Realtime inserts arrive without it; the repository fetches it. */
     val song: MessageSongDto? = null,
+    val reactions: List<ReactionDto> = emptyList(),
 )
+
+/** Row of `public.message_reactions`. */
+@Serializable
+data class ReactionDto(@SerialName("user_id") val userId: String, val emoji: String)
 
 /** Row of `public.message_songs`: the shared catalogue song's display data (no preview address). */
 @Serializable

@@ -35,6 +35,7 @@ import com.yourcompany.musicsocial.core.designsystem.component.PrimaryButton
 import com.yourcompany.musicsocial.core.designsystem.component.ScreenTitle
 import com.yourcompany.musicsocial.core.designsystem.theme.ButterTheme
 import com.yourcompany.musicsocial.core.designsystem.theme.Spacing
+import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.usecase.UsernameRule
 import com.yourcompany.musicsocial.core.domain.usecase.Validated
 import com.yourcompany.musicsocial.core.ui.error.toErrorCopy
@@ -70,6 +71,7 @@ internal fun AuthScreen(
     modifier: Modifier = Modifier,
 ) {
     val signingUp = state.mode == AuthMode.SIGN_UP
+    val forgot = state.mode == AuthMode.FORGOT_PASSWORD
     Box(
         modifier
             .fillMaxSize()
@@ -108,15 +110,24 @@ internal fun AuthScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                if (forgot) {
+                    Text(
+                        stringResource(R.string.auth_forgot_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ButterTheme.colors.textSecondary,
+                    )
+                }
                 AppTextField(
                     value = state.email,
                     onValueChange = onEmailChange,
                     label = stringResource(R.string.auth_email),
                     errorText = state.emailError?.let { stringResource(it.emailMessage()) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = if (forgot) ImeAction.Done else ImeAction.Next),
+                    // Null keeps the default for Next, which moves to the password.
+                    keyboardActions = KeyboardActions(onDone = if (forgot) ({ onSubmit() }) else null),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                AppTextField(
+                if (!forgot) AppTextField(
                     value = state.password,
                     onValueChange = onPasswordChange,
                     label = stringResource(R.string.auth_password),
@@ -132,14 +143,19 @@ internal fun AuthScreen(
                 Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     state.error?.let { error ->
                         Text(
-                            stringResource(error.toErrorCopy().message),
+                            stringResource(error.authMessage()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    if (state.notice == AuthNotice.CONFIRM_EMAIL) {
+                    state.notice?.let { notice ->
                         Text(
-                            stringResource(R.string.auth_notice_confirm_email),
+                            stringResource(
+                                when (notice) {
+                                    AuthNotice.CONFIRM_EMAIL -> R.string.auth_notice_confirm_email
+                                    AuthNotice.RESET_EMAIL_SENT -> R.string.auth_notice_reset_sent
+                                },
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = ButterTheme.colors.live,
                         )
@@ -147,18 +163,39 @@ internal fun AuthScreen(
                 }
 
                 PrimaryButton(
-                    text = stringResource(if (signingUp) R.string.auth_sign_up else R.string.auth_sign_in),
+                    text = stringResource(
+                        when (state.mode) {
+                            AuthMode.SIGN_IN -> R.string.auth_sign_in
+                            AuthMode.SIGN_UP -> R.string.auth_sign_up
+                            AuthMode.FORGOT_PASSWORD -> R.string.auth_send_reset
+                        },
+                    ),
                     onClick = onSubmit,
                     loading = state.isSubmitting,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (state.mode == AuthMode.SIGN_IN) {
+                    TextButton(
+                        onClick = { onModeChange(AuthMode.FORGOT_PASSWORD) },
+                        enabled = !state.isSubmitting,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.auth_forgot), color = ButterTheme.colors.textSecondary, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
                 TextButton(
-                    onClick = { onModeChange(if (signingUp) AuthMode.SIGN_IN else AuthMode.SIGN_UP) },
+                    onClick = { onModeChange(if (state.mode == AuthMode.SIGN_IN) AuthMode.SIGN_UP else AuthMode.SIGN_IN) },
                     enabled = !state.isSubmitting,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        stringResource(if (signingUp) R.string.auth_switch_to_sign_in else R.string.auth_switch_to_sign_up),
+                        stringResource(
+                            when (state.mode) {
+                                AuthMode.SIGN_IN -> R.string.auth_switch_to_sign_up
+                                AuthMode.SIGN_UP -> R.string.auth_switch_to_sign_in
+                                AuthMode.FORGOT_PASSWORD -> R.string.auth_back_to_sign_in
+                            },
+                        ),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -174,7 +211,15 @@ private fun Validated.Rule.emailMessage(): Int = when (this) {
     else -> R.string.auth_error_email_format
 }
 
-private fun Validated.Rule.passwordMessage(): Int = when (this) {
+/** The app-wide wording, except where signing in needs to say something more exact. */
+internal fun AppError.authMessage(): Int = when (this) {
+    AppError.Validation("email", "too_many") -> R.string.auth_error_too_many_emails
+    AppError.Validation("password", "same") -> R.string.auth_error_password_same
+    AppError.Validation("password", "weak") -> R.string.auth_error_password_weak
+    else -> toErrorCopy().message
+}
+
+internal fun Validated.Rule.passwordMessage(): Int = when (this) {
     Validated.Rule.BLANK -> R.string.auth_error_password_blank
     Validated.Rule.TOO_LONG -> R.string.auth_error_password_long
     else -> R.string.auth_error_password_short

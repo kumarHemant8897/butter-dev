@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalContext
+import com.yourcompany.musicsocial.core.ui.share.shareText
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yourcompany.musicsocial.core.designsystem.component.ArtworkTint
+import com.yourcompany.musicsocial.core.designsystem.component.CircleIconButton
 import com.yourcompany.musicsocial.core.designsystem.component.LoadingView
 import com.yourcompany.musicsocial.core.designsystem.component.PrimaryButton
 import com.yourcompany.musicsocial.core.designsystem.component.ProfileHeader
@@ -74,6 +78,7 @@ import com.yourcompany.musicsocial.feature.profile.presentation.viewmodel.Profil
 internal fun ProfileRoute(
     contentPadding: PaddingValues,
     onEditProfile: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenRequests: () -> Unit,
     onFindPeople: () -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
@@ -81,6 +86,7 @@ internal fun ProfileRoute(
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Coming back from Edit profile: reload quietly so the new name appears. The very first resume is
     // skipped because the ViewModel already loads on creation; rememberSaveable keeps the flag across
@@ -94,12 +100,22 @@ internal fun ProfileRoute(
         contentPadding = contentPadding,
         actions = ProfileActions(
             onEditProfile = onEditProfile,
-            onSignOut = viewModel::onSignOut,
+            onOpenSettings = onOpenSettings,
             onRetry = viewModel::onRetry,
             onToggleLike = viewModel::onToggleLike,
             onSongClick = viewModel::onSongClick,
             onOpenRequests = onOpenRequests,
             onFindPeople = onFindPeople,
+            onInvite = { profile ->
+                val link = viewModel.inviteLink(profile.username)
+                context.shareText(
+                    if (link != null) {
+                        context.getString(R.string.profile_invite_text_link, profile.username, link)
+                    } else {
+                        context.getString(R.string.profile_invite_text, profile.username)
+                    },
+                )
+            },
             onOpenUrl = uriHandler::openUri,
             onOpenPlaylist = onOpenPlaylist,
             onNewPlaylist = viewModel::onNewPlaylist,
@@ -118,13 +134,14 @@ internal fun ProfileRoute(
 
 internal data class ProfileActions(
     val onEditProfile: () -> Unit = {},
-    val onSignOut: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onRetry: () -> Unit = {},
     /** TESTING ONLY: hearts on the sample profile. */
     val onToggleLike: (String) -> Unit = {},
     val onSongClick: (LibraryKind, Int) -> Unit = { _, _ -> },
     val onOpenRequests: () -> Unit = {},
     val onFindPeople: () -> Unit = {},
+    val onInvite: (UserProfile) -> Unit = {},
     val onOpenUrl: (String) -> Unit = {},
     val onOpenPlaylist: (Playlist) -> Unit = {},
     val onNewPlaylist: () -> Unit = {},
@@ -166,6 +183,15 @@ private fun ProfileContent(
                     style = MaterialTheme.typography.labelSmall,
                     color = ButterTheme.colors.textSecondary,
                 )
+                // The sample profile has no account behind it, so there is nothing to set.
+                if (sample == null) {
+                    CircleIconButton(
+                        icon = AppIcons.Settings,
+                        contentDescription = stringResource(R.string.settings_title),
+                        onClick = actions.onOpenSettings,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
             }
         }
         item(key = "header") {
@@ -187,20 +213,12 @@ private fun ProfileContent(
                     ),
                 ),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PrimaryButton(
-                        stringResource(R.string.profile_edit),
-                        onClick = actions.onEditProfile,
-                        leadingIcon = AppIcons.Edit,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SecondaryButton(
-                        stringResource(R.string.profile_sign_out),
-                        onClick = actions.onSignOut,
-                        loading = state.isSigningOut,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                PrimaryButton(
+                    stringResource(R.string.profile_edit),
+                    onClick = actions.onEditProfile,
+                    leadingIcon = AppIcons.Edit,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         item(key = "divider") {
@@ -236,13 +254,24 @@ private fun ProfileContent(
                 }
             }
             item(key = "find-people") {
-                SecondaryButton(
-                    stringResource(R.string.profile_find_people),
-                    onClick = actions.onFindPeople,
-                    leadingIcon = AppIcons.Search,
-                    size = ButtonSize.Compact,
-                    modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.sm),
-                )
+                FlowRow(
+                    Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    SecondaryButton(
+                        stringResource(R.string.profile_find_people),
+                        onClick = actions.onFindPeople,
+                        leadingIcon = AppIcons.Search,
+                        size = ButtonSize.Compact,
+                    )
+                    SecondaryButton(
+                        stringResource(R.string.profile_invite),
+                        onClick = { actions.onInvite(profile) },
+                        leadingIcon = AppIcons.Share,
+                        size = ButtonSize.Compact,
+                    )
+                }
             }
             state.actionError?.let { error ->
                 item(key = "action-error") {

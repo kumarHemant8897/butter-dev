@@ -8,6 +8,7 @@ import com.yourcompany.musicsocial.core.domain.model.PageRequest
 import com.yourcompany.musicsocial.core.domain.model.UserSummary
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 interface ChatRepository {
     /** Conversations of the signed-in user, most recently active first. */
@@ -35,8 +36,14 @@ interface ChatRepository {
         clientMessageId: String,
     ): AppResult<Message>
 
-    /** Marks everything in the conversation as read by the signed-in user. */
-    suspend fun markRead(conversationId: String): AppResult<Unit>
+    /**
+     * Marks messages up to [upTo] as read by the signed-in user. Pass the time of the newest message
+     * on screen (server time), never the phone's clock, which may be wrong. Never moves backwards.
+     */
+    suspend fun markRead(conversationId: String, upTo: Instant): AppResult<Unit>
+
+    /** Sets the signed-in user's reaction to a message, replacing an earlier one. Null removes it. */
+    suspend fun setReaction(messageId: String, emoji: String?): AppResult<Unit>
 
     /**
      * Creates a group with [title] (1 to 80 characters) and [memberIds]. Only people the signed-in user

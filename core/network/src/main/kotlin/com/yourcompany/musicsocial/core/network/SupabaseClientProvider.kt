@@ -5,6 +5,7 @@ import com.yourcompany.musicsocial.core.common.logging.LogCategory
 import com.yourcompany.musicsocial.core.domain.system.BackendAvailability
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
@@ -41,7 +42,11 @@ class SupabaseClientProvider @Inject constructor(
             supabaseKey = config.supabaseAnonKey,
         ) {
             httpEngine = OkHttp.create { preconfigured = supabaseHttpClient() }
-            install(Auth)
+            install(Auth) {
+                // The password reset link carries a one-time code that only this phone can use, not a
+                // session: another app that registers the butter:// scheme gains nothing from it.
+                flowType = FlowType.PKCE
+            }
             install(Postgrest)
             install(Realtime)
             install(Storage)

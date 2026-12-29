@@ -25,4 +25,13 @@ interface AuthRemoteDataSource {
     ): AppResult<SignUpOutcome>
 
     suspend fun signOut(): AppResult<Unit>
+
+    /** Deletes the account on the server, then forgets the session on this phone. */
+    suspend fun deleteAccount(): AppResult<Unit>
+
+    suspend fun sendPasswordReset(email: String): AppResult<Unit>
+
+    suspend fun exchangeCode(code: String): AppResult<Unit>
+
+    suspend fun updatePassword(newPassword: String): AppResult<Unit>
 }

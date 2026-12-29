@@ -54,6 +54,7 @@ import com.yourcompany.musicsocial.core.sample.SampleData
 import com.yourcompany.musicsocial.feature.discover.presentation.state.DiscoverPerson
 import com.yourcompany.musicsocial.feature.discover.presentation.state.CommunityChart
 import com.yourcompany.musicsocial.core.domain.model.ArtistProfile
+import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.ChartGenre
 import com.yourcompany.musicsocial.core.domain.model.FollowStatus
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +83,7 @@ internal fun DiscoverRoute(
     // Back from a profile: a request may have been sent or cancelled there.
     var isFirstResume by rememberSaveable { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (isFirstResume) isFirstResume = false else viewModel.refreshPeople()
+        if (isFirstResume) isFirstResume = false else viewModel.refresh()
     }
     DiscoverScreen(
         state = state,
@@ -90,7 +91,6 @@ internal fun DiscoverRoute(
         onQueryChange = viewModel::onQueryChange,
         onToggleFollow = viewModel::onToggleFollow,
         onRetryPeople = viewModel::onRetryPeople,
-        onSelectFeeling = viewModel::onSelectFeeling,
         onSongClick = viewModel::onSongClick,
         onTopSongClick = viewModel::onTopSongClick,
         onRetrySearch = viewModel::onRetrySearch,
@@ -108,7 +108,6 @@ internal fun DiscoverScreen(
     onQueryChange: (String) -> Unit,
     onToggleFollow: (String) -> Unit,
     onRetryPeople: () -> Unit,
-    onSelectFeeling: (String) -> Unit,
     onSongClick: (Int) -> Unit,
     onTopSongClick: (Int) -> Unit,
     onRetrySearch: () -> Unit,
@@ -292,8 +291,12 @@ internal fun DiscoverScreen(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(state.feelings, key = { it }) { feeling ->
-                        FilterChip(label = feeling, selected = feeling == state.selectedFeeling, onClick = { onSelectFeeling(feeling) })
+                    items(state.feelings, key = { "feeling-${it.id}" }) { mix ->
+                        FilterChip(
+                            label = mix.title,
+                            selected = false,
+                            onClick = { onOpenSongList(SongListRoute(kind = SongListKind.MIX, title = mix.title, id = mix.id)) },
+                        )
                     }
                 }
                 Spacer(Modifier.height(Spacing.xxl))
@@ -306,7 +309,7 @@ internal fun DiscoverScreen(
 @Composable
 private fun DiscoverScreenPreview() {
     ButterTheme {
-        DiscoverScreen(previewState(), PaddingValues(), {}, {}, {}, {}, {}, {}, {}, {}, {})
+        DiscoverScreen(previewState(), PaddingValues(), {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -324,8 +327,7 @@ private fun previewState() = DiscoverUiState(
         )
     },
     arePeopleSample = true,
-    feelings = SampleData.feelings,
-    selectedFeeling = SampleData.feelings.first(),
+    feelings = SampleData.feelings.map { Mix(it, it, null, null) },
 )
 /** Replaces the browse sections while the user is searching. */
 private fun LazyListScope.searchSection(

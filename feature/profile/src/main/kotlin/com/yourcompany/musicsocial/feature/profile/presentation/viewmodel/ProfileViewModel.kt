@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yourcompany.musicsocial.core.domain.model.AuthState
 import com.yourcompany.musicsocial.core.domain.model.LibraryKind
+import com.yourcompany.musicsocial.core.domain.link.InviteLinks
 import com.yourcompany.musicsocial.core.domain.playback.PlaybackController
 import com.yourcompany.musicsocial.core.domain.repository.AuthRepository
 import com.yourcompany.musicsocial.core.domain.repository.LibraryRepository
@@ -38,6 +39,7 @@ class ProfileViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val playlistRepository: PlaylistRepository,
     private val playbackController: PlaybackController,
+    private val inviteLinks: InviteLinks,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
@@ -114,18 +116,8 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun onSignOut() {
-        val content = _uiState.value as? ProfileUiState.Content ?: return
-        if (content.isSigningOut) return
-        _uiState.value = content.copy(isSigningOut = true)
-        viewModelScope.launch {
-            // On success the app shell reacts to the new auth state and replaces this screen.
-            authRepository.signOut().fold(
-                onSuccess = {},
-                onFailure = { updateContent { it.copy(isSigningOut = false) } },
-            )
-        }
-    }
+    /** Null when invites have no web page to link to; the invite then only names the username. */
+    fun inviteLink(username: String): String? = inviteLinks.linkFor(username)
 
     /** TESTING ONLY: toggles a heart on a sample song. */
     fun onToggleLike(songId: String) {
@@ -146,7 +138,9 @@ class ProfileViewModel @Inject constructor(
             onSuccess = { profile ->
                 val previous = _uiState.value as? ProfileUiState.Content
                 val active = playbackController.state.value.let { it.song?.id to it.isPlaying }
-                _uiState.value = ProfileUiState.Content(
+                // copy: a refresh in the background must not close the New playlist dialog.
+                val base = previous ?: ProfileUiState.Content(profile)
+                val loaded = base.copy(
                     profile = profile,
                     // A list that failed to load keeps what was shown before instead of looking empty.
                     library = LibraryLists(
@@ -156,6 +150,10 @@ class ProfileViewModel @Inject constructor(
                     ).withActive(active),
                     requestCount = requests.await() ?: previous?.requestCount ?: 0,
                 )
+                _uiState.update { current ->
+                    // The awaits above took time: keep what the user opened or started meanwhile.
+                    (current as? ProfileUiState.Content)?.copy(profile = loaded.profile, library = loaded.library, requestCount = loaded.requestCount) ?: loaded
+                }
             },
             onFailure = { error ->
                 // A failed background refresh must not replace profile data the user is looking at.

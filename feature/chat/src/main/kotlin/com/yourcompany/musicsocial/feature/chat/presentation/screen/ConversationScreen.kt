@@ -3,6 +3,7 @@ package com.yourcompany.musicsocial.feature.chat.presentation.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,19 +23,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,13 +50,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.layout.height
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
 import com.yourcompany.musicsocial.core.designsystem.component.ArtworkTint
@@ -60,15 +70,18 @@ import com.yourcompany.musicsocial.core.designsystem.theme.ButterTheme
 import com.yourcompany.musicsocial.core.designsystem.theme.Spacing
 import com.yourcompany.musicsocial.core.domain.model.DeliveryStatus
 import com.yourcompany.musicsocial.core.domain.model.MessageContent
+import com.yourcompany.musicsocial.core.domain.model.MessageReaction
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.ui.error.AppErrorView
 import com.yourcompany.musicsocial.core.ui.error.toErrorCopy
 import com.yourcompany.musicsocial.feature.chat.R
+import com.yourcompany.musicsocial.feature.chat.presentation.components.clockTime
 import com.yourcompany.musicsocial.feature.chat.presentation.viewmodel.ConversationUiState
 import com.yourcompany.musicsocial.feature.chat.presentation.viewmodel.ConversationViewModel
 import com.yourcompany.musicsocial.feature.chat.presentation.viewmodel.ThreadMessage
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -82,7 +95,6 @@ internal fun ConversationRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activeSong by viewModel.activeSong.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     LaunchedEffect(state.hasLeft) { if (state.hasLeft) onBack() }
     if (state.isMembersOpen) {
         MembersSheet(state, onOpenProfile = { id -> viewModel.onHideMembers(); onOpenProfile(id) }, onLeave = viewModel::onRequestLeave, onDismiss = viewModel::onHideMembers)
@@ -100,11 +112,20 @@ internal fun ConversationRoute(
             dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::onDismissLeave) { Text(stringResource(R.string.group_cancel)) } },
         )
     }
-    // Safety net under Realtime: a dropped socket on Wi-Fi must not leave the thread stale.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(REFRESH_EVERY_MS)
-            viewModel.refresh()
+    // Only while the chat is really on screen: messages must not turn "Seen" with the phone locked.
+    // The repeated refresh is a safety net under Realtime, whose socket can drop on Wi-Fi.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.onVisible()
+            try {
+                while (true) {
+                    delay(REFRESH_EVERY_MS)
+                    viewModel.refresh()
+                }
+            } finally {
+                viewModel.onHidden()
+            }
         }
     }
     ConversationScreen(
@@ -119,6 +140,8 @@ internal fun ConversationRoute(
             onRetrySend = viewModel::onRetrySend,
             onRetryLoad = viewModel::onRetryLoad,
             onPlaySong = viewModel::onPlaySong,
+            onLoadOlder = viewModel::onLoadOlder,
+            onReact = viewModel::onReact,
         ),
         activeSongId = activeSong.first,
         isActiveSongPlaying = activeSong.second,
@@ -135,6 +158,8 @@ internal data class ConversationActions(
     val onRetrySend: (String) -> Unit = {},
     val onRetryLoad: () -> Unit = {},
     val onPlaySong: (String) -> Unit = {},
+    val onLoadOlder: () -> Unit = {},
+    val onReact: (messageId: String, emoji: String) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -161,41 +186,7 @@ internal fun ConversationScreen(
                     modifier = Modifier.align(Alignment.Center).padding(Spacing.xl),
                 )
                 // Newest at the bottom, and the list opens there.
-                else -> LazyColumn(
-                    reverseLayout = true,
-                    contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    val newestMineReadId = state.messages.firstOrNull { it.isMine && it.status == DeliveryStatus.READ }?.id
-                    items(state.messages, key = { it.id }) { message ->
-                        // One Column per item: with reverseLayout, separate children would put the name under the bubble.
-                        Column(Modifier.fillMaxWidth()) {
-                            // In a group, name the sender above other people's messages.
-                            if (state.isGroup && !message.isMine) {
-                                state.senderName(message.senderId)?.let { name ->
-                                    Text(
-                                        name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(start = Spacing.sm, top = Spacing.xs),
-                                    )
-                                }
-                            }
-                            val shared = message.content as? MessageContent.SharedSong
-                            if (shared != null) {
-                                SongBubble(
-                                    message = message,
-                                    shared = shared,
-                                    isPlaying = shared.song.id == activeSongId && isActiveSongPlaying,
-                                    showSeen = message.id == newestMineReadId,
-                                    onPlay = { actions.onPlaySong(shared.song.id) },
-                                )
-                            } else {
-                                Bubble(message, showSeen = message.id == newestMineReadId, onRetry = { actions.onRetrySend(message.id) })
-                            }
-                        }
-                    }
-                }
+                else -> Thread(state, actions, activeSongId, isActiveSongPlaying)
             }
         }
         state.sendError?.let { error ->
@@ -207,6 +198,151 @@ internal fun ConversationScreen(
             )
         }
         Composer(state.draft, actions.onDraftChange, actions.onSend)
+    }
+}
+
+@Composable
+private fun Thread(state: ConversationUiState, actions: ConversationActions, activeSongId: String?, isActiveSongPlaying: Boolean) {
+    val listState = rememberLazyListState()
+    // The list keeps its place when a message is added below, which would hide the new message. Follow
+    // it when it is mine or the user is already at the bottom; leave someone reading history alone.
+    val newest = state.messages.firstOrNull()
+    var lastNewestId by remember { mutableStateOf(newest?.id) }
+    LaunchedEffect(newest?.id) {
+        // Several can arrive at once: at the bottom means the previous newest is still the first one visible.
+        val added = state.messages.indexOfFirst { it.id == lastNewestId }.coerceAtLeast(0)
+        if (newest?.isMine == true || listState.firstVisibleItemIndex <= added) listState.scrollToItem(0)
+        lastNewestId = newest?.id
+    }
+    // The message whose reaction picker is open.
+    var reactingTo by remember { mutableStateOf<String?>(null) }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        reverseLayout = true,
+        contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        val newestMineReadId = state.messages.firstOrNull { it.isMine && it.status == DeliveryStatus.READ }?.id
+        itemsIndexed(state.messages, key = { _, message -> message.id }) { index, message ->
+            // One Column per item: with reverseLayout, separate children would put the name under the bubble.
+            Column(Modifier.fillMaxWidth()) {
+                val older = state.messages.getOrNull(index + 1)
+                if (older == null || localDate(older.sentAt) != localDate(message.sentAt)) DayLabel(localDate(message.sentAt))
+                // In a group, name the sender above other people's messages.
+                if (state.isGroup && !message.isMine) {
+                    state.senderName(message.senderId)?.let { name ->
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = Spacing.sm, top = Spacing.xs),
+                        )
+                    }
+                }
+                val openPicker: (() -> Unit)? = if (message.canReact) ({ reactingTo = message.id }) else null
+                Box(Modifier.align(if (message.isMine) Alignment.End else Alignment.Start)) {
+                    val shared = message.content as? MessageContent.SharedSong
+                    if (shared != null) {
+                        SongBubble(
+                            message = message,
+                            shared = shared,
+                            isPlaying = shared.song.id == activeSongId && isActiveSongPlaying,
+                            showSeen = message.id == newestMineReadId,
+                            onPlay = { actions.onPlaySong(shared.song.id) },
+                            onLongPress = openPicker,
+                        )
+                    } else {
+                        Bubble(message, showSeen = message.id == newestMineReadId, onRetry = { actions.onRetrySend(message.id) }, onLongPress = openPicker)
+                    }
+                    ReactionPicker(
+                        expanded = reactingTo == message.id,
+                        mine = message.reactions.firstOrNull { it.userId == state.myId }?.emoji,
+                        onPick = { emoji ->
+                            reactingTo = null
+                            actions.onReact(message.id, emoji)
+                        },
+                        onDismiss = { reactingTo = null },
+                    )
+                }
+                if (message.reactions.isNotEmpty()) {
+                    ReactionChips(
+                        message = message,
+                        myId = state.myId,
+                        onClick = { emoji -> actions.onReact(message.id, emoji) },
+                        modifier = Modifier.align(if (message.isMine) Alignment.End else Alignment.Start),
+                    )
+                }
+            }
+        }
+        if (state.hasOlder) {
+            item(key = "older") {
+                // Runs again for each page, because every page changes the number of messages.
+                LaunchedEffect(state.messages.size) { actions.onLoadOlder() }
+                Box(Modifier.fillMaxWidth().padding(Spacing.md), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            }
+        }
+    }
+}
+
+/** "Today", "Yesterday" or a date, above the first message of each day. */
+@Composable
+private fun DayLabel(date: LocalDate) {
+    val today = LocalDate.now()
+    val label = when (date) {
+        today -> stringResource(R.string.chat_today)
+        today.minusDays(1) -> stringResource(R.string.chat_yesterday)
+        else -> date.format(if (date.year == today.year) DAY else DAY_WITH_YEAR)
+    }
+    Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = ButterTheme.colors.textSecondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.md),
+    )
+}
+
+/** The six emojis in a row, next to the message that was pressed. */
+@Composable
+private fun ReactionPicker(expanded: Boolean, mine: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = ButterTheme.colors.surfaceSecondary, shape = CircleShape) {
+        Row(Modifier.padding(horizontal = Spacing.sm)) {
+            MessageReaction.CHOICES.forEach { emoji ->
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(if (emoji == mine) ButterTheme.colors.accentSoft else Color.Transparent)
+                        .clickable(role = Role.Button) { onPick(emoji) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(emoji, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+    }
+}
+
+/** One chip per emoji with its count. Tapping one adds or removes my own. */
+@Composable
+private fun ReactionChips(message: ThreadMessage, myId: String?, onClick: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        message.reactions.groupBy { it.emoji }.forEach { (emoji, reactions) ->
+            val isMine = reactions.any { it.userId == myId }
+            val description = pluralStringResource(R.plurals.chat_reaction_count, reactions.size, emoji, reactions.size)
+            Text(
+                if (reactions.size > 1) "$emoji ${reactions.size}" else emoji,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (isMine) ButterTheme.colors.accentSoft else ButterTheme.colors.card)
+                    .border(1.dp, if (isMine) MaterialTheme.colorScheme.primary else ButterTheme.colors.divider, CircleShape)
+                    .clickable(role = Role.Button) { onClick(emoji) }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .semantics { contentDescription = description },
+            )
+        }
     }
 }
 
@@ -252,7 +388,7 @@ private fun Header(state: ConversationUiState, actions: ConversationActions) {
 }
 
 @Composable
-private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Unit) {
+private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Unit, onLongPress: (() -> Unit)?) {
     val mine = message.isMine
     val failed = message.status == DeliveryStatus.FAILED
     val shape = RoundedCornerShape(
@@ -267,12 +403,14 @@ private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Uni
         is MessageContent.SharedPlaylist -> stringResource(R.string.chat_shared_playlist)
         MessageContent.Deleted -> stringResource(R.string.chat_deleted)
     }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+    val reactLabel = stringResource(R.string.chat_react)
+    Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Box(
             Modifier
                 .widthIn(max = 290.dp)
                 .clip(shape)
                 .background(if (mine) MaterialTheme.colorScheme.primary else ButterTheme.colors.card)
+                .then(if (onLongPress != null) Modifier.combinedClickable(onLongClickLabel = reactLabel, onLongClick = onLongPress, onClick = {}) else Modifier)
                 .then(if (failed) Modifier.border(1.dp, MaterialTheme.colorScheme.error, shape).clickable(role = Role.Button, onClick = onRetry) else Modifier)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
@@ -285,7 +423,7 @@ private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Uni
         val meta = when (message.status) {
             DeliveryStatus.SENDING -> stringResource(R.string.chat_sending)
             DeliveryStatus.FAILED -> stringResource(R.string.chat_failed)
-            else -> timeLabel(message.sentAt) + if (showSeen) " · " + stringResource(R.string.chat_seen) else ""
+            else -> clockTime(message.sentAt) + if (showSeen) " · " + stringResource(R.string.chat_seen) else ""
         }
         Text(
             meta,
@@ -327,18 +465,24 @@ private fun MembersSheet(state: ConversationUiState, onOpenProfile: (String) -> 
 
 /** A shared song: artwork, title and artist, a play button, and the optional comment under it. */
 @Composable
-private fun SongBubble(message: ThreadMessage, shared: MessageContent.SharedSong, isPlaying: Boolean, showSeen: Boolean, onPlay: () -> Unit) {
+private fun SongBubble(message: ThreadMessage, shared: MessageContent.SharedSong, isPlaying: Boolean, showSeen: Boolean, onPlay: () -> Unit, onLongPress: (() -> Unit)?) {
     val mine = message.isMine
     val song = shared.song
     val playLabel = stringResource(if (isPlaying) R.string.chat_pause_song else R.string.chat_play_song, song.title)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+    Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Column(
             Modifier
                 .widthIn(max = 290.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(ButterTheme.colors.card)
                 .border(1.dp, if (mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else ButterTheme.colors.divider, RoundedCornerShape(18.dp))
-                .clickable(role = Role.Button, onClickLabel = playLabel, onClick = onPlay)
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = playLabel,
+                    onLongClickLabel = stringResource(R.string.chat_react),
+                    onLongClick = onLongPress,
+                    onClick = onPlay,
+                )
                 .padding(Spacing.sm),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -375,7 +519,7 @@ private fun SongBubble(message: ThreadMessage, shared: MessageContent.SharedSong
         Text(
             when (message.status) {
                 DeliveryStatus.SENDING -> stringResource(R.string.chat_sending)
-                else -> timeLabel(message.sentAt) + if (showSeen) " · " + stringResource(R.string.chat_seen) else ""
+                else -> clockTime(message.sentAt) + if (showSeen) " · " + stringResource(R.string.chat_seen) else ""
             },
             style = MaterialTheme.typography.labelSmall,
             color = ButterTheme.colors.textSecondary,
@@ -435,9 +579,10 @@ private fun Composer(draft: String, onDraftChange: (String) -> Unit, onSend: () 
     }
 }
 
-private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT)
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+private val DAY_WITH_YEAR: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
 
-private fun timeLabel(instant: Instant): String = instant.atZone(ZoneId.systemDefault()).format(TIME)
+private fun localDate(instant: Instant): LocalDate = instant.atZone(ZoneId.systemDefault()).toLocalDate()
 
 @Preview(showBackground = true, backgroundColor = 0xFF0B0B0F, heightDp = 700)
 @Composable
@@ -451,7 +596,10 @@ private fun ConversationScreenPreview() {
                 isLoading = false,
                 messages = listOf(
                     ThreadMessage("3", null, true, MessageContent.Text("on my way"), now.plusSeconds(60), DeliveryStatus.READ),
-                    ThreadMessage("2", null, false, MessageContent.Text("this song is a vibe"), now.plusSeconds(30), DeliveryStatus.SENT),
+                    ThreadMessage(
+                        "2", null, false, MessageContent.Text("this song is a vibe"), now.plusSeconds(30), DeliveryStatus.SENT,
+                        reactions = listOf(MessageReaction("me", "🔥")),
+                    ),
                     ThreadMessage("1", null, true, MessageContent.Text("hey!"), now, DeliveryStatus.READ),
                 ),
             ),

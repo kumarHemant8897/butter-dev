@@ -5,9 +5,9 @@ import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.usecase.UsernameRule
 import com.yourcompany.musicsocial.core.domain.usecase.Validated
 
-enum class AuthMode { SIGN_IN, SIGN_UP }
+enum class AuthMode { SIGN_IN, SIGN_UP, FORGOT_PASSWORD }
 
-enum class AuthNotice { CONFIRM_EMAIL }
+enum class AuthNotice { CONFIRM_EMAIL, RESET_EMAIL_SENT }
 
 @Immutable
 data class AuthUiState(

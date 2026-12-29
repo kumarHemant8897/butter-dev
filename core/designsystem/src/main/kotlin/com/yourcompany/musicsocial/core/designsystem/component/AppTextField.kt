@@ -20,6 +20,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import com.yourcompany.musicsocial.core.designsystem.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -57,6 +64,7 @@ fun AppTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val secondary = ButterTheme.colors.textSecondary
+    var isRevealed by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -70,7 +78,16 @@ fun AppTextField(
         leadingIcon = leadingIcon?.let { { Icon(painterResource(it), contentDescription = null) } },
         isError = errorText != null,
         supportingText = (errorText ?: supportingText)?.let { { Text(it) } },
-        visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = if (isPassword) {
+            {
+                TextButton(onClick = { isRevealed = !isRevealed }) {
+                    Text(stringResource(if (isRevealed) R.string.ds_hide_password else R.string.ds_show_password), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        } else {
+            null
+        },
+        visualTransformation = if (isPassword && !isRevealed) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         colors = OutlinedTextFieldDefaults.colors(

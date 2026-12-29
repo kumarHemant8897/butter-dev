@@ -1,6 +1,7 @@
 package com.yourcompany.musicsocial.feature.home.presentation.state
 
 import androidx.compose.runtime.Immutable
+import com.yourcompany.musicsocial.core.domain.model.DailySong
 import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.result.AppError
@@ -22,6 +23,9 @@ data class HomeUiState(
     val isActiveSongPlaying: Boolean = false,
     /** Themed mixes (Road trip, Gym ...). Empty while loading or when they could not be loaded: the row is then hidden. */
     val mixes: List<Mix> = emptyList(),
+    /** Songs of the day from the user and the people they follow, newest first. Null until loaded. */
+    val dailySongs: List<DailySong>? = null,
+    val myUserId: String? = null,
 )
 
 sealed interface ChartState {

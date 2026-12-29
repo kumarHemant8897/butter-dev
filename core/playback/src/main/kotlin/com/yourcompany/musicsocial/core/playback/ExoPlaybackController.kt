@@ -197,6 +197,11 @@ internal class ExoPlaybackController @Inject constructor(
         }
     }
 
+    override fun reset() {
+        stop()
+        scope.launch { _recentlyPlayed.value = emptyList() }
+    }
+
     /** Starts the queue's current song: stop what is playing, resolve the audio address, then play. */
     private fun loadCurrent() {
         val song = queue?.current ?: return

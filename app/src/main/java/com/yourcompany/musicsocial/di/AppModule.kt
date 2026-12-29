@@ -1,6 +1,8 @@
 package com.yourcompany.musicsocial.di
 
 import com.yourcompany.musicsocial.BuildConfig
+import com.yourcompany.musicsocial.core.domain.link.InviteLinks
+import com.yourcompany.musicsocial.core.domain.link.PrivacyPolicy
 import com.yourcompany.musicsocial.core.network.BackendConfig
 import dagger.Module
 import dagger.Provides
@@ -15,6 +17,12 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+
+    @Provides
+    fun provideInviteLinks(): InviteLinks = InviteLinks(BuildConfig.INVITE_WEB_URL)
+
+    @Provides
+    fun providePrivacyPolicy(): PrivacyPolicy = PrivacyPolicy(BuildConfig.PRIVACY_POLICY_URL)
 
     @Provides
     @Singleton

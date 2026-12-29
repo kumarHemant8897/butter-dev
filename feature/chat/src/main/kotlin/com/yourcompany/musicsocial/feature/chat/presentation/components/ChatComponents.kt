@@ -12,6 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalContext
+import android.text.format.DateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +44,13 @@ import com.yourcompany.musicsocial.core.designsystem.theme.Dimens
 import com.yourcompany.musicsocial.core.designsystem.theme.Spacing
 import com.yourcompany.musicsocial.feature.chat.R
 import com.yourcompany.musicsocial.feature.chat.presentation.state.ConversationItem
+
+/** Time of day in the phone's own 12- or 24-hour format. */
+@Composable
+internal fun clockTime(instant: Instant): String {
+    val pattern = if (DateFormat.is24HourFormat(LocalContext.current)) "H:mm" else "h:mm a"
+    return instant.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))
+}
 
 /** Figma "Messaging / Conversation row": avatar, name, preview, time and an unread counter. */
 @Composable
@@ -75,7 +89,7 @@ internal fun ConversationRow(item: ConversationItem, onClick: () -> Unit, modifi
             Spacer(Modifier.width(Spacing.sm))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    item.timeLabel,
+                    item.activeTodayAt?.let { clockTime(it) } ?: item.timeLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (unread) MaterialTheme.colorScheme.primary else ButterTheme.colors.textSecondary,
                 )
@@ -84,14 +98,16 @@ internal fun ConversationRow(item: ConversationItem, onClick: () -> Unit, modifi
                     val description = stringResource(R.string.chat_unread, item.unreadCount)
                     Box(
                         Modifier
-                            .size(18.dp)
+                            .height(18.dp)
+                            .widthIn(min = 18.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = 5.dp)
                             .clearAndSetSemantics { contentDescription = description },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            item.unreadCount.toString(),
+                            if (item.unreadCount > 99) "99+" else item.unreadCount.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimary,
                         )

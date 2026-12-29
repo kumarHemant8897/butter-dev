@@ -52,9 +52,30 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    private fun sendPasswordReset(typed: String) {
+        val email = validateEmail(typed)
+        if (email !is Validated.Valid) {
+            _uiState.update { it.copy(emailError = (email as Validated.Invalid).rule) }
+            return
+        }
+        _uiState.update { it.copy(isSubmitting = true, error = null, notice = null) }
+        viewModelScope.launch {
+            authRepository.sendPasswordReset(email.value).fold(
+                onSuccess = {
+                    _uiState.value = AuthUiState(mode = AuthMode.SIGN_IN, email = email.value, notice = AuthNotice.RESET_EMAIL_SENT)
+                },
+                onFailure = { error -> _uiState.update { it.copy(isSubmitting = false, error = error) } },
+            )
+        }
+    }
+
     fun onSubmit() {
         val state = _uiState.value
         if (state.isSubmitting) return
+        if (state.mode == AuthMode.FORGOT_PASSWORD) {
+            sendPasswordReset(state.email)
+            return
+        }
 
         val email = validateEmail(state.email)
         val signingUp = state.mode == AuthMode.SIGN_UP

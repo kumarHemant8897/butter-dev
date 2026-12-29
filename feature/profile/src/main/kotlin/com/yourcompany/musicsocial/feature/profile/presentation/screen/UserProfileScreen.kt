@@ -42,6 +42,10 @@ import com.yourcompany.musicsocial.core.domain.model.FollowStatus
 import com.yourcompany.musicsocial.core.domain.model.LibraryKind
 import com.yourcompany.musicsocial.core.domain.model.Playlist
 import com.yourcompany.musicsocial.core.domain.model.Relationship
+import com.yourcompany.musicsocial.core.domain.model.TasteMatch
+import com.yourcompany.musicsocial.core.designsystem.component.TasteMatchBadge
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.yourcompany.musicsocial.core.domain.model.ReportReason
 import com.yourcompany.musicsocial.core.domain.model.UserProfile
 import com.yourcompany.musicsocial.feature.profile.presentation.state.ProfileDialog
@@ -95,10 +99,15 @@ internal fun UserProfileRoute(
     }
     // While a request waits, check now and then so "Requested" turns into "Following" on its own.
     val waiting = (state as? UserProfileUiState.Content)?.relationship?.status == FollowStatus.REQUESTED
-    LaunchedEffect(waiting) {
-        while (waiting) {
-            kotlinx.coroutines.delay(REQUEST_CHECK_EVERY_MS)
-            viewModel.refresh()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(waiting, lifecycle) {
+        if (waiting) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    kotlinx.coroutines.delay(REQUEST_CHECK_EVERY_MS)
+                    viewModel.refresh()
+                }
+            }
         }
     }
     UserProfileScreen(
@@ -222,6 +231,9 @@ private fun Content(state: UserProfileUiState.Content, contentPadding: PaddingVa
                 }
             }
         }
+        state.tasteMatch?.takeIf { it.percent > 0 }?.let { match ->
+            item(key = "taste") { TasteMatchCard(match, profile.displayName) }
+        }
         state.actionError?.let { error ->
             item(key = "action-error") {
                 Text(
@@ -291,6 +303,25 @@ private fun Content(state: UserProfileUiState.Content, contentPadding: PaddingVa
                 )
             }
         }
+    }
+}
+
+/** "44% taste match" and what the two have in common. */
+@Composable
+private fun TasteMatchCard(match: TasteMatch, name: String) {
+    Column(
+        Modifier.padding(start = Spacing.screenHorizontal, end = Spacing.screenHorizontal, top = Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        TasteMatchBadge(stringResource(R.string.profile_taste_match, match.percent))
+        val artists = match.sharedArtists.take(3).joinToString(", ")
+        val songs = pluralStringResource(R.plurals.profile_shared_songs, match.sharedSongs, match.sharedSongs)
+        val text = when {
+            artists.isEmpty() -> songs
+            match.sharedSongs == 0 -> stringResource(R.string.profile_shared_artists, name, artists)
+            else -> stringResource(R.string.profile_shared_artists, name, artists) + " · " + songs
+        }
+        Text(text, style = MaterialTheme.typography.bodySmall, color = ButterTheme.colors.textSecondary)
     }
 }
 

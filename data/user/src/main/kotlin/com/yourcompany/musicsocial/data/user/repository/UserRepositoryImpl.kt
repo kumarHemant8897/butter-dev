@@ -115,6 +115,9 @@ internal class UserRepositoryImpl @Inject constructor(
 
     override suspend fun getBlockedIds(): AppResult<Set<String>> = remote.getBlockedIds()
 
+    override suspend fun getBlockedProfiles(): AppResult<List<UserProfile>> =
+        remote.getBlockedProfiles().map { rows -> rows.map { it.toDomain() } }
+
     /**
      * A new file name for every upload: the photo's address changes, so other phones and the image
      * cache show the new photo instead of a cached old one. Old files stay until a cleanup job exists.

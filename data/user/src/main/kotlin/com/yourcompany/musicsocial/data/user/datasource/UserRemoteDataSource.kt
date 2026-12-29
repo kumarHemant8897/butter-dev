@@ -56,6 +56,8 @@ interface UserRemoteDataSource {
 
     suspend fun getBlockedIds(): AppResult<Set<String>>
 
+    suspend fun getBlockedProfiles(): AppResult<List<ProfileDto>>
+
     suspend fun insertReport(targetUserId: String, reason: String, details: String?): AppResult<Unit>
 
     /** Stores [jpeg] under avatars/<my id>/ and returns its public address. */

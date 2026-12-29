@@ -10,6 +10,7 @@ import com.yourcompany.musicsocial.core.domain.model.OutgoingMessage
 import com.yourcompany.musicsocial.core.domain.model.Playlist
 import com.yourcompany.musicsocial.core.domain.repository.ChatRepository
 import java.util.UUID
+import com.yourcompany.musicsocial.core.domain.repository.DailySongRepository
 import com.yourcompany.musicsocial.core.domain.repository.LibraryRepository
 import com.yourcompany.musicsocial.core.domain.repository.PlaylistRepository
 import com.yourcompany.musicsocial.core.domain.model.SimilarSongs
@@ -53,6 +54,8 @@ data class AddToPlaylistUi(
 data class ShareUi(
     val isSheetOpen: Boolean = false,
     val conversations: List<ConversationSummary>? = null,
+    /** The chats could not be loaded. The sheet stays open: sharing a picture still works. */
+    val error: AppError? = null,
 )
 
 /** "More like this" under the player. */
@@ -78,6 +81,7 @@ class PlayerViewModel @Inject constructor(
     private val playlists: PlaylistRepository,
     private val chats: ChatRepository,
     private val music: MusicRepository,
+    private val dailySongs: DailySongRepository,
 ) : ViewModel() {
     val state: StateFlow<PlaybackState> = playback.state
 
@@ -134,6 +138,26 @@ class PlayerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { library.refreshMine() }
+        // Home usually knows my pick already; this covers a start where Home could not load it.
+        if (dailySongs.myPickId.value == null) viewModelScope.launch { dailySongs.getFeed() }
+    }
+
+    /** Id of my current song of the day. */
+    val myDailySongId: StateFlow<String?> = dailySongs.myPickId
+
+    private var isSavingDailySong = false
+
+    /** Makes the playing song my song of the day, or takes it back when it already is. */
+    fun onToggleDailySong() {
+        val song = playback.state.value.song ?: return
+        if (isSavingDailySong) return
+        isSavingDailySong = true
+        _libraryError.value = null
+        viewModelScope.launch {
+            val result = if (dailySongs.myPickId.value == song.id) dailySongs.removePick(song.id) else dailySongs.pick(song)
+            isSavingDailySong = false
+            if (result is AppResult.Failure) _libraryError.value = result.error
+        }
     }
 
     fun onTogglePlay() = playback.togglePlayPause()
@@ -212,10 +236,7 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = chats.getConversations()) {
                 is AppResult.Success -> _shareUi.update { it.copy(conversations = result.data) }
-                is AppResult.Failure -> {
-                    _shareUi.update { it.copy(isSheetOpen = false) }
-                    _playlistUi.update { it.copy(error = result.error) }
-                }
+                is AppResult.Failure -> _shareUi.update { it.copy(error = result.error) }
             }
         }
     }

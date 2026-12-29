@@ -1,9 +1,13 @@
 package com.yourcompany.musicsocial.data.user.di
 
+import com.yourcompany.musicsocial.core.domain.repository.DailySongRepository
 import com.yourcompany.musicsocial.core.domain.repository.LibraryRepository
 import com.yourcompany.musicsocial.core.domain.repository.PlaylistRepository
 import com.yourcompany.musicsocial.core.domain.repository.UserRepository
+import com.yourcompany.musicsocial.data.user.datasource.DailySongRemoteDataSource
 import com.yourcompany.musicsocial.data.user.datasource.LibraryRemoteDataSource
+import com.yourcompany.musicsocial.data.user.datasource.SupabaseDailySongRemoteDataSource
+import com.yourcompany.musicsocial.data.user.repository.DailySongRepositoryImpl
 import com.yourcompany.musicsocial.data.user.datasource.PlaylistRemoteDataSource
 import com.yourcompany.musicsocial.data.user.datasource.SupabasePlaylistRemoteDataSource
 import com.yourcompany.musicsocial.data.user.repository.PlaylistRepositoryImpl
@@ -38,4 +42,10 @@ internal abstract class UserDataModule {
 
     @Binds
     abstract fun bindPlaylistRepository(impl: PlaylistRepositoryImpl): PlaylistRepository
+
+    @Binds
+    abstract fun bindDailySongRemoteDataSource(impl: SupabaseDailySongRemoteDataSource): DailySongRemoteDataSource
+
+    @Binds
+    abstract fun bindDailySongRepository(impl: DailySongRepositoryImpl): DailySongRepository
 }

@@ -17,6 +17,10 @@
     <string name="home_section_mixes">Made for every mood</string>
     <string name="home_open_mix">Open the %1$s mix</string>
 
+    <string name="home_section_daily">Songs of the day</string>
+    <string name="home_daily_you">You</string>
+    <string name="home_daily_hint">Play a song and tap “Song of the day” in the player. Your followers will see it here for 24 hours.</string>
+
     <string name="home_play">Play a preview of %1$s</string>
     <string name="home_pause">Pause %1$s</string>
     <string name="home_open_apple_music">Open %1$s in Apple Music</string>

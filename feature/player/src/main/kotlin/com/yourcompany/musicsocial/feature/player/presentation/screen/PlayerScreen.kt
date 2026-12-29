@@ -60,6 +60,10 @@ import com.yourcompany.musicsocial.core.domain.model.LibraryKind
 import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.yourcompany.musicsocial.core.ui.share.shareSongCard
+import kotlinx.coroutines.launch
 import com.yourcompany.musicsocial.core.ui.component.AddToPlaylistSheet
 import com.yourcompany.musicsocial.core.ui.component.CreatePlaylistDialog
 import com.yourcompany.musicsocial.core.domain.playback.PlaybackState
@@ -98,10 +102,22 @@ internal fun PlayerRoute(contentPadding: PaddingValues, viewModel: PlayerViewMod
             creating = playlistUi.isCreating,
         )
     }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val shareUi by viewModel.shareUi.collectAsStateWithLifecycle()
     if (shareUi.isSheetOpen) {
-        ShareSheet(shareUi.conversations, onPick = viewModel::onShareTo, onDismiss = viewModel::onDismissShare)
+        ShareSheet(
+            conversations = shareUi.conversations,
+            error = shareUi.error,
+            onPick = viewModel::onShareTo,
+            onSharePicture = {
+                viewModel.onDismissShare()
+                state.song?.let { song -> scope.launch { context.shareSongCard(song) } }
+            },
+            onDismiss = viewModel::onDismissShare,
+        )
     }
+    val myDailySongId by viewModel.myDailySongId.collectAsStateWithLifecycle()
     // The confirmation is a short note, not a permanent line.
     LaunchedEffect(playlistUi.addedTo, playlistUi.sharedWith) {
         if (playlistUi.addedTo != null || playlistUi.sharedWith != null) {
@@ -119,6 +135,7 @@ internal fun PlayerRoute(contentPadding: PaddingValues, viewModel: PlayerViewMod
         library = PlayerLibraryState(
             isLiked = songId != null && songId in librarySongIds[LibraryKind.LIKED].orEmpty(),
             isSaved = songId != null && songId in librarySongIds[LibraryKind.SAVED].orEmpty(),
+            isSongOfTheDay = songId != null && songId == myDailySongId,
             error = libraryError ?: playlistUi.error,
             addedTo = playlistUi.addedTo,
             sharedWith = playlistUi.sharedWith,
@@ -126,6 +143,7 @@ internal fun PlayerRoute(contentPadding: PaddingValues, viewModel: PlayerViewMod
         actions = PlayerActions(
             onToggleLike = viewModel::onToggleLike,
             onToggleSave = viewModel::onToggleSave,
+            onToggleDailySong = viewModel::onToggleDailySong,
             onAddToPlaylist = viewModel::onOpenAddToPlaylist,
             onShare = viewModel::onOpenShare,
             onTogglePlay = viewModel::onTogglePlay,
@@ -154,6 +172,7 @@ internal data class PlayerActions(
     val onOpenUrl: (String) -> Unit = {},
     val onToggleLike: () -> Unit = {},
     val onToggleSave: () -> Unit = {},
+    val onToggleDailySong: () -> Unit = {},
     val onAddToPlaylist: () -> Unit = {},
     val onShare: () -> Unit = {},
     val onSimilarSongClick: (Int) -> Unit = {},
@@ -165,6 +184,7 @@ internal data class PlayerActions(
 internal data class PlayerLibraryState(
     val isLiked: Boolean = false,
     val isSaved: Boolean = false,
+    val isSongOfTheDay: Boolean = false,
     val error: AppError? = null,
     /** Title of the playlist the song was just added to. */
     val addedTo: String? = null,
@@ -303,6 +323,9 @@ internal fun PlayerScreen(
             )
         }
 
+        Spacer(Modifier.height(Spacing.md))
+        DailySongRow(library.isSongOfTheDay, actions.onToggleDailySong)
+
         state.error?.let { error ->
             Spacer(Modifier.height(Spacing.md))
             Text(
@@ -318,6 +341,26 @@ internal fun PlayerScreen(
 
         SimilarSection(similar, actions)
         Spacer(Modifier.height(Spacing.xl))
+    }
+}
+
+/** Share the playing song with followers for 24 hours, or take it back. */
+@Composable
+private fun DailySongRow(isPicked: Boolean, onToggle: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(if (isPicked) R.string.player_daily_on else R.string.player_daily_off),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isPicked) MaterialTheme.colorScheme.primary else ButterTheme.colors.textSecondary,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Spacer(Modifier.width(Spacing.md))
+        SecondaryButton(
+            text = stringResource(if (isPicked) R.string.player_daily_remove else R.string.player_daily_pick),
+            onClick = onToggle,
+            leadingIcon = if (isPicked) null else AppIcons.MusicNote,
+            size = ButtonSize.Compact,
+        )
     }
 }
 

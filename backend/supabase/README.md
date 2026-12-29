@@ -4,7 +4,7 @@ Schema, security rules and local-dev config for Butter. Nothing here contains se
 
 ## Contents
 
-- `migrations/` – ordered SQL: foundation, profiles+follows, catalogue, playlists+likes, chat (with RLS and Realtime publication), hardening (advisor fixes: locks trigger functions away from the API, adds foreign-key indexes)
+- `migrations/` – ordered SQL: foundation, profiles+follows, catalogue, playlists+likes, chat (with RLS and Realtime publication), hardening (advisor fixes: locks trigger functions away from the API, adds foreign-key indexes), then follow requests and library, playlists v2, song messages, safety and groups, private block check, mood mixes, and (13) reactions, songs of the day and taste match. App v0.3.0 needs migration 13. Migration 14 adds account deletion; app v0.3.1 needs it for "Delete account".
 - `seed.sql` – a few catalogue rows for local development (no users or messages)
 - `config.toml` – settings for the local stack
 - `tests/rls_smoke_test.sql` – behavioural checks of triggers, constraints and RLS (raises on failure)
@@ -15,7 +15,7 @@ Schema, security rules and local-dev config for Butter. Nothing here contains se
 1. Create a project at supabase.com. Create a second one for production.
 2. Link and push the schema with the CLI: `supabase link --project-ref <ref>` then `supabase db push`
    (or paste each migration into the SQL editor in order).
-3. Dashboard -> Authentication: set minimum password length, enable email confirmation for production, configure the site URL and redirect URLs.
+3. Dashboard -> Authentication: set minimum password length, enable email confirmation for production, configure the site URL, and add `butter://reset-password` to the redirect URLs (password reset emails need it).
 4. Copy the URL and **publishable/anon** key into `local.properties` (see the root README).
 5. Never put the `service_role` key in the app, in `local.properties`, or in git.
 

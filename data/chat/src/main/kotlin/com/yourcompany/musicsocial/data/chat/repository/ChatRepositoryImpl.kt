@@ -2,6 +2,7 @@ package com.yourcompany.musicsocial.data.chat.repository
 
 import com.yourcompany.musicsocial.core.domain.model.ConversationSummary
 import com.yourcompany.musicsocial.core.domain.model.Message
+import com.yourcompany.musicsocial.core.domain.model.MessageReaction
 import com.yourcompany.musicsocial.core.domain.model.OutgoingMessage
 import com.yourcompany.musicsocial.core.domain.model.Page
 import com.yourcompany.musicsocial.core.domain.model.PageRequest
@@ -21,12 +22,11 @@ import com.yourcompany.musicsocial.data.chat.mapper.toMessageSong
 import com.yourcompany.musicsocial.core.domain.result.getOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
-import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 
 internal class ChatRepositoryImpl @Inject constructor(
     private val remote: ChatRemoteDataSource,
-    private val clock: Clock,
 ) : ChatRepository {
 
     override suspend fun getConversations(): AppResult<List<ConversationSummary>> =
@@ -90,9 +90,14 @@ internal class ChatRepositoryImpl @Inject constructor(
 
     override suspend fun leave(conversationId: String): AppResult<Unit> = remote.leave(conversationId)
 
-    /** "Now" from the device clock; the database compares it with message times. */
-    override suspend fun markRead(conversationId: String): AppResult<Unit> =
-        remote.markRead(conversationId, clock.instant().toString())
+    override suspend fun markRead(conversationId: String, upTo: Instant): AppResult<Unit> =
+        remote.markRead(conversationId, upTo.toString())
+
+    override suspend fun setReaction(messageId: String, emoji: String?): AppResult<Unit> = when (emoji) {
+        null -> remote.deleteReaction(messageId)
+        in MessageReaction.CHOICES -> remote.upsertReaction(messageId, emoji)
+        else -> AppResult.Failure(AppError.Validation("emoji", "unsupported"))
+    }
 
     private companion object {
         const val SEPARATOR = "|"

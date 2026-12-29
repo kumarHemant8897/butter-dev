@@ -2,6 +2,7 @@ package com.yourcompany.musicsocial.data.user.repository
 
 import com.yourcompany.musicsocial.core.domain.model.LibraryKind
 import com.yourcompany.musicsocial.core.domain.model.Song
+import com.yourcompany.musicsocial.core.domain.model.TasteMatch
 import com.yourcompany.musicsocial.core.domain.repository.LibraryRepository
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
@@ -60,6 +61,15 @@ internal class LibraryRepositoryImpl @Inject constructor(
         val result = remote.delete(kind.code, songId)
         if (result is AppResult.Failure) setMember(kind, songId, member = true)
         return result
+    }
+
+    override suspend fun getTasteMatch(userId: String): AppResult<TasteMatch?> =
+        remote.getTasteMatch(userId).map { row ->
+            row?.score?.let { TasteMatch(it.coerceIn(0, 100), row.sharedSongs, row.sharedArtists) }
+        }
+
+    override fun clearMine() {
+        _mySongIds.value = emptyMap()
     }
 
     private fun setMember(kind: LibraryKind, songId: String, member: Boolean) {

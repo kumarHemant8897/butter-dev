@@ -28,6 +28,10 @@ Supabase's security advisor reports only 3 intentional warnings: `create_direct_
 | `conversation_members` | membership, role, **read/delivery cursors** (`last_delivered_at`, `last_read_at`) | index on `user_id` |
 | `messages` | `text`/`song`/`playlist`; `client_id` makes sends idempotent | unique `(sender_id, client_id)`, body <= 4000 chars, history index `(conversation_id, created_at desc, id desc)` |
 | `message_shares` | the song or playlist a message shares | at most one target |
+| `message_reactions` | one emoji per person per message (migration 13) | PK `(message_id, user_id)`; members only, not on deleted messages or in blocked direct chats |
+| `daily_songs` | song of the day (migration 13) | PK `(user_id, day)`; the server sets day and time; read by the owner and approved followers; `daily_song_feed()` returns the last 24 hours |
+
+`taste_match(other_user)` compares two people's library songs. It returns only a score and what both share, and only to approved followers.
 
 Not yet created: `notifications` (planned table 12). Its design depends on push-notification decisions (Phase 5).
 The planned name `message_song_shares` became `message_shares` so it also covers shared playlists.
@@ -43,6 +47,6 @@ The planned name `message_song_shares` became `message_shares` so it also covers
 ## Known gaps
 
 - Group member management (add/remove, promote) has no RPCs yet.
-- Blocking/reporting users, message reactions, attachments (Storage buckets and policies) are not designed.
+- Attachments (Storage buckets and policies) are not designed.
 - `profiles` are readable by every signed-in user; add privacy controls before launch if private accounts are wanted.
 - Rate limiting for message sending is not implemented (consider an Edge Function or a trigger-based limit).

@@ -28,7 +28,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yourcompany.musicsocial.core.designsystem.component.CircleIconButton
 import com.yourcompany.musicsocial.core.designsystem.component.EmptyState
@@ -57,12 +58,15 @@ internal fun ChatListRoute(
     viewModel: ChatListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     // While the list is on screen, pick up new chats and unread counts from the other phone.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(REFRESH_EVERY_MS)
-            viewModel.refresh()
+    // Stops in the background, where it would only use battery and data.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refresh()
+                delay(REFRESH_EVERY_MS)
+            }
         }
     }
     ChatListScreen(

@@ -33,10 +33,10 @@ class ProfileScreenTest {
         sample = SampleSections(SampleData.myTopArtists, SampleData.myFavoriteSongs, SampleData.myPublicMixes, SampleData.myLastPlayed),
     )
 
-    private fun show(state: ProfileUiState, onEdit: () -> Unit = {}, onSignOut: () -> Unit = {}, onLike: (String) -> Unit = {}) {
+    private fun show(state: ProfileUiState, onEdit: () -> Unit = {}, onSettings: () -> Unit = {}, onLike: (String) -> Unit = {}) {
         composeRule.setContent {
             ButterTheme {
-                ProfileScreen(state, PaddingValues(), ProfileActions(onEditProfile = onEdit, onSignOut = onSignOut, onToggleLike = onLike))
+                ProfileScreen(state, PaddingValues(), ProfileActions(onEditProfile = onEdit, onOpenSettings = onSettings, onToggleLike = onLike))
             }
         }
     }
@@ -44,16 +44,16 @@ class ProfileScreenTest {
     @Test
     fun showsTheRealProfileAndItsActions() {
         var edited = false
-        var signedOut = false
-        show(ProfileUiState.Content(realProfile), onEdit = { edited = true }, onSignOut = { signedOut = true })
+        var openedSettings = false
+        show(ProfileUiState.Content(realProfile), onEdit = { edited = true }, onSettings = { openedSettings = true })
 
         composeRule.onNodeWithText("Ada Lovelace").assertIsDisplayed()
         composeRule.onNodeWithText("@ada").assertIsDisplayed()
         composeRule.onNodeWithText("Edit profile").performClick()
-        composeRule.onNodeWithText("Sign out").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
 
         assertEquals(true, edited)
-        assertEquals(true, signedOut)
+        assertEquals(true, openedSettings)
     }
 
     @Test
