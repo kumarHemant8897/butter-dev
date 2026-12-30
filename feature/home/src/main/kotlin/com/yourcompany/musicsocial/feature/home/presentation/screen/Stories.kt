@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +93,7 @@ internal data class StoryActions(
     val onFindSong: () -> Unit = {},
     val onNext: () -> Unit = {},
     val onPrevious: () -> Unit = {},
+    val onTimeUp: () -> Unit = {},
     val onHold: (Boolean) -> Unit = {},
     val onClose: () -> Unit = {},
     val onOpenViewers: () -> Unit = {},
@@ -259,24 +259,25 @@ internal fun StoryPlayer(state: StoryPlayerState, actions: StoryActions, modifie
         )
 
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
-            StoryTimeBar(storyKey = "${state.index}/${song.id}", isRunning = state.isRunning, onFinished = { current.onNext() })
+            StoryTimeBar(storyKey = state.startCount, isRunning = state.isRunning, onFinished = { current.onTimeUp() })
             Row(Modifier.fillMaxWidth().padding(top = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                 UserAvatar(name = story.user.displayName, imageUrl = story.user.avatarUrl, size = 36.dp)
-                Text(
-                    if (state.isMine) stringResource(R.string.story_yours) else story.user.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).padding(start = Spacing.sm),
-                )
-                Text(
-                    ago(story.pickedAt),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(horizontal = Spacing.sm),
-                )
-                Spacer(Modifier.weight(1f))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (state.isMine) stringResource(R.string.story_yours) else story.user.displayName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).padding(start = Spacing.sm),
+                    )
+                    Text(
+                        ago(story.pickedAt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(horizontal = Spacing.sm),
+                    )
+                }
                 CircleIconButton(
                     icon = AppIcons.Plus,
                     contentDescription = stringResource(R.string.story_close),
@@ -324,6 +325,19 @@ internal fun StoryPlayer(state: StoryPlayerState, actions: StoryActions, modifie
                 }
             }
 
+            if (!state.isMine) {
+                // The space is always taken, so the cover does not move when the hint appears.
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                    if (state.isFinished) {
+                        Text(
+                            stringResource(if (state.index < state.stories.lastIndex) R.string.story_tap_next else R.string.story_tap_close),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.75f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
             if (state.isMine) {
                 val count = state.viewers?.size ?: story.viewCount
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -345,7 +359,7 @@ internal fun StoryPlayer(state: StoryPlayerState, actions: StoryActions, modifie
 
 /** Fills up over [STORY_MS]; stands still while the story is held or its preview is loading. */
 @Composable
-private fun StoryTimeBar(storyKey: String, isRunning: Boolean, onFinished: () -> Unit) {
+private fun StoryTimeBar(storyKey: Int, isRunning: Boolean, onFinished: () -> Unit) {
     val progress = remember(storyKey) { Animatable(0f) }
     val finished by rememberUpdatedState(onFinished)
     LaunchedEffect(storyKey, isRunning) {

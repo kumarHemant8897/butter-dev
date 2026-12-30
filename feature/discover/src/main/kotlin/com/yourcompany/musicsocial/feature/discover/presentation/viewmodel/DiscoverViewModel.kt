@@ -23,12 +23,14 @@ import com.yourcompany.musicsocial.feature.discover.presentation.state.PersonDet
 import com.yourcompany.musicsocial.feature.discover.presentation.state.SearchState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
@@ -137,6 +139,7 @@ class DiscoverViewModel @Inject constructor(
             val searchable = query.trim().length >= MIN_QUERY_LENGTH
             state.copy(
                 query = query,
+                foundPeople = if (searchable) state.foundPeople else emptyList(),
                 search = when {
                     !searchable -> SearchState.Idle
                     // Show the spinner straight away instead of the browse sections for the debounce delay.
@@ -215,9 +218,23 @@ class DiscoverViewModel @Inject constructor(
 
     private suspend fun search(query: String) {
         if (query.length < MIN_QUERY_LENGTH) {
-            _uiState.update { it.copy(search = SearchState.Idle) }
+            _uiState.update { it.copy(search = SearchState.Idle, foundPeople = emptyList()) }
             return
         }
+        // Side by side, so a slow song catalogue does not hold back the people.
+        coroutineScope {
+            launch { searchPeople(query) }
+            searchSongs(query)
+        }
+    }
+
+    private suspend fun searchPeople(query: String) {
+        val myId = (authRepository.authState.first { it != AuthState.Initializing } as? AuthState.SignedIn)?.userId ?: return
+        val found = userRepository.searchProfiles(query, PageRequest(limit = PEOPLE_SHOWN + 1)).getOrNull()?.items.orEmpty()
+        _uiState.update { state -> state.copy(foundPeople = found.filter { it.id != myId }.take(PEOPLE_SHOWN)) }
+    }
+
+    private suspend fun searchSongs(query: String) {
         _uiState.update { it.copy(search = SearchState.Loading) }
         musicRepository.searchSongs(query, PageRequest(limit = SEARCH_LIMIT)).fold(
             onSuccess = { page ->
@@ -291,6 +308,7 @@ class DiscoverViewModel @Inject constructor(
         private val COMMUNITY_GENRE = ChartGenre.BOLLYWOOD
         const val MIN_QUERY_LENGTH = 2
         private const val SEARCH_LIMIT = 25
+        private const val PEOPLE_SHOWN = 5
         private const val SUGGESTION_LIMIT = 10
     }
 }

@@ -45,6 +45,19 @@ class DiscoverViewModelTest {
     private fun signedInViewModel() =
         DiscoverViewModel(FakeAuthRepository(AuthState.SignedIn("me", null)), users, music, playback)
 
+    @Test
+    fun `search finds people as well as songs, without me, and clears them with the query`() = runTest {
+        val viewModel = signedInViewModel()
+
+        viewModel.onQueryChange("user")
+        advanceTimeBy(DiscoverViewModel.SEARCH_DEBOUNCE_MS + 1)
+        runCurrent()
+        assertEquals(setOf("a", "b"), viewModel.uiState.value.foundPeople.map { it.id }.toSet())
+
+        viewModel.onQueryChange("")
+        assertTrue(viewModel.uiState.value.foundPeople.isEmpty())
+    }
+
     // ---- people ------------------------------------------------------------------------------
 
     @Test

@@ -6,6 +6,7 @@ import com.yourcompany.musicsocial.core.domain.model.ChartGenre
 import com.yourcompany.musicsocial.core.domain.model.FollowStatus
 import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.Song
+import com.yourcompany.musicsocial.core.domain.model.UserProfile
 import com.yourcompany.musicsocial.core.domain.result.AppError
 
 @Immutable
@@ -28,6 +29,8 @@ data class DiscoverUiState(
     val feelings: List<Mix> = emptyList(),
     /** Song search. While it is not [SearchState.Idle] the search results replace the browse sections. */
     val search: SearchState = SearchState.Idle,
+    /** People whose name or username matches the query, shown above the songs. Empty when none do or they could not be loaded. */
+    val foundPeople: List<UserProfile> = emptyList(),
     /** Id of the song loaded in the player, to highlight its row. */
     val activeSongId: String? = null,
     val isActiveSongPlaying: Boolean = false,

@@ -128,12 +128,18 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 - Reports by or about a deleted account are deleted with it.
 - `web/privacy/index.html` and `web/delete-account/index.html` are hosted with GitHub Pages from the `gh-pages` branch, which holds only the `web` folder. After changing a page, commit it and run `git push origin "$(git subtree split --prefix=web):refs/heads/gh-pages"`. `INVITE_WEB_URL` and `PRIVACY_POLICY_URL` in `local.properties` point there.
 
+## v0.3.3: one search, 18+ check, no automatic playback (30 December 2026, not released)
+
+- Home has no search box. Discover's search finds people (up to 5, "See all" opens the full people search) as well as songs.
+- Creating an account needs "I am 18 or older", as the privacy policy says. The answer is not stored.
+- A preview never starts the next one by itself: lists stop after the song, and a finished story waits for a tap. Apple allows previews to promote its store, not as a stream of music. Repeat one still works because the user asks for it. This lowers the risk with Apple's terms; it does not remove it.
+
 ## v0.3.2: song of the day as stories (29 December 2026, not released)
 
 Checked with unit tests, the database tests and the local stack's API. Migration 15 was pushed to the hosted project on 30 December 2026; signed-out access is refused there. **Not checked on a phone.**
 
 - Home: a row of circles above the search box replaces the large "Songs of the day" cards. Your story is first; friends' unwatched stories have a coloured ring and come before the watched ones.
-- A story fills the screen, plays 15 seconds of the preview and moves on to the next friend. Tap right or left to move, hold to pause. It takes over the player, so music that was playing does not resume afterwards.
+- A story fills the screen, plays 15 seconds of the preview (since v0.3.3 it then waits for a tap). Tap right or left to move, hold to pause. It takes over the player, so music that was playing does not resume afterwards.
 - Your own story shows "Seen by" with the list of people, and can be removed there. A new song starts with no views.
 - Migration 15 (`20261229000015_story_views.sql`): only the owner sees who watched; checked by `story_views_test.sql`.
 

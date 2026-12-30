@@ -18,9 +18,9 @@ class PlaybackQueueTest {
         val queue = PlaybackQueue(songs, startIndex = 0)
 
         assertEquals("a", queue.current.id)
-        assertEquals("b", queue.next(auto = true)?.id)
-        assertEquals("c", queue.next(auto = true)?.id)
-        assertNull(queue.next(auto = true))
+        assertEquals("b", queue.next()?.id)
+        assertEquals("c", queue.next()?.id)
+        assertNull(queue.next())
         assertEquals("c", queue.current.id)
     }
 
@@ -30,7 +30,7 @@ class PlaybackQueueTest {
 
         assertEquals("b", queue.current.id)
         assertTrue(queue.hasPrevious)
-        assertEquals("c", queue.next(auto = false)?.id)
+        assertEquals("c", queue.next()?.id)
         assertFalse(queue.hasNext)
     }
 
@@ -39,17 +39,15 @@ class PlaybackQueueTest {
         val queue = PlaybackQueue(songs, startIndex = 2, repeatMode = RepeatMode.ALL)
 
         assertTrue(queue.hasNext)
-        assertEquals("a", queue.next(auto = true)?.id)
+        assertEquals("a", queue.next()?.id)
         assertEquals("c", queue.previous().id)
     }
 
     @Test
-    fun `repeat one replays when a song ends but a manual next still moves on`() {
+    fun `next moves on even with repeat one`() {
         val queue = PlaybackQueue(songs, startIndex = 0, repeatMode = RepeatMode.ONE)
 
-        assertEquals("a", queue.next(auto = true)?.id)
-        assertEquals("a", queue.next(auto = true)?.id)
-        assertEquals("b", queue.next(auto = false)?.id)
+        assertEquals("b", queue.next()?.id)
     }
 
     @Test
@@ -69,7 +67,7 @@ class PlaybackQueueTest {
 
         assertEquals("s7", queue.current.id)
         val played = mutableListOf(queue.current.id)
-        while (true) played += queue.next(auto = true)?.id ?: break
+        while (true) played += queue.next()?.id ?: break
         assertEquals(20, played.size)
         assertEquals(many.map { it.id }.toSet(), played.toSet())
         assertFalse("a shuffled order should differ from the plain one", played == many.map { it.id }.drop(7) + many.map { it.id }.take(7))
@@ -84,7 +82,7 @@ class PlaybackQueueTest {
 
         assertEquals(current, queue.current.id)
         val expectedNext = songs.getOrNull(songs.indexOfFirst { it.id == current } + 1)?.id
-        assertEquals(expectedNext, queue.next(auto = false)?.id)
+        assertEquals(expectedNext, queue.next()?.id)
     }
 
     @Test(expected = IllegalArgumentException::class)

@@ -4,7 +4,7 @@ A music-first social app for Android: listen, follow friends, swap songs in chat
 Built with Kotlin, Jetpack Compose and Supabase. Visual language: **Afterglow** (dark, violet for action, lime for presence).
 
 > Status: **Phase 4 done, in testing.** A signed test build (`v0.2.0`, 22 November 2026: "More like this" on the Player
-> and mood mixes on Home; v0.3.2 is built but not released) runs against a hosted Supabase project and is being shared with testers. Push notifications are next. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)
+> and mood mixes on Home; v0.3.3 is built but not released) runs against a hosted Supabase project and is being shared with testers. Push notifications are next. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)
 > for exactly what works and what was verified on a device.
 
 ## Screenshots

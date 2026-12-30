@@ -45,6 +45,10 @@ data class StoryPlayerState(
     val isHeld: Boolean = false,
     /** The preview is still loading; the time bar waits for it. */
     val isBuffering: Boolean = false,
+    /** The time ran out; the story waits for a tap. */
+    val isFinished: Boolean = false,
+    /** Goes up each time a story starts, so starting the same one again restarts the time bar. */
+    val startCount: Int = 0,
     val isViewerListOpen: Boolean = false,
     /** Null while loading. */
     val viewers: List<StoryViewer>? = null,
@@ -52,7 +56,7 @@ data class StoryPlayerState(
     val isRemoving: Boolean = false,
 ) {
     val story: DailySong get() = stories[index]
-    val isRunning: Boolean get() = !isHeld && !isBuffering && !isViewerListOpen
+    val isRunning: Boolean get() = !isHeld && !isBuffering && !isViewerListOpen && !isFinished
 }
 
 /** Songs of the day as stories: the row on Home and the full-screen story. */
@@ -107,7 +111,13 @@ class StoriesViewModel @Inject constructor(
         if (index >= 0) open(friends, index, isMine = false)
     }
 
-    /** The time ran out or the right side was tapped. After the last story the player closes. */
+    /** The next preview never starts by itself: Apple's terms allow previews to promote a song, not as a stream. */
+    fun onTimeUp() {
+        updatePlayer { it.copy(isFinished = true) }
+        syncSound()
+    }
+
+    /** The right side was tapped. After the last story the player closes. */
     fun onNext() {
         val player = _uiState.value.player ?: return
         if (player.index < player.stories.lastIndex) show(player.index + 1) else onClose()
@@ -171,7 +181,7 @@ class StoriesViewModel @Inject constructor(
     }
 
     private fun show(index: Int) {
-        updatePlayer { it.copy(index = index, isHeld = false) }
+        updatePlayer { it.copy(index = index, isHeld = false, isFinished = false, startCount = it.startCount + 1) }
         val player = _uiState.value.player ?: return
         // One song, not the whole row: the story decides when the next one starts.
         playbackController.play(listOf(player.story.song), 0)
@@ -189,7 +199,7 @@ class StoriesViewModel @Inject constructor(
         val player = _uiState.value.player ?: return
         val playback = playbackController.state.value
         if (playback.song?.id != player.story.song.id) return
-        val shouldPlay = !player.isHeld && !player.isViewerListOpen
+        val shouldPlay = !player.isHeld && !player.isViewerListOpen && !player.isFinished
         if (!shouldPlay) playbackController.pause() else if (playback.status == PlaybackState.Status.PAUSED) playbackController.togglePlayPause()
     }
 

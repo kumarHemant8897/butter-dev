@@ -37,12 +37,10 @@ class PlaybackQueue(
     val hasPrevious: Boolean get() = position > 0 || repeatMode == RepeatMode.ALL
 
     /**
-     * The song to play after the current one, or null when the queue is finished.
-     * [auto] is true when the song ended by itself: with [RepeatMode.ONE] the same song comes back,
-     * but a manual "next" always moves on.
+     * The song after the current one, or null when the queue is finished. Only for a "next" the
+     * user asked for: previews never play on by themselves (see docs/IMPLEMENTATION_STATUS.md, v0.3.3).
      */
-    fun next(auto: Boolean): Song? {
-        if (auto && repeatMode == RepeatMode.ONE) return current
+    fun next(): Song? {
         position = when {
             position < order.lastIndex -> position + 1
             repeatMode == RepeatMode.ALL -> 0

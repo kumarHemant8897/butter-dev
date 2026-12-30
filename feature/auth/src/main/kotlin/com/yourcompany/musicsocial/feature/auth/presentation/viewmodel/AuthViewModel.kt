@@ -46,6 +46,8 @@ class AuthViewModel @Inject constructor(
 
     fun onDisplayNameChange(value: String) = _uiState.update { it.copy(displayName = value, displayNameError = null, error = null) }
 
+    fun onAdultChange(value: Boolean) = _uiState.update { it.copy(isAdult = value, isAdultMissing = false) }
+
     fun onModeChange(mode: AuthMode) {
         _uiState.update {
             AuthUiState(mode = mode, email = it.email, notice = null)
@@ -86,7 +88,8 @@ class AuthViewModel @Inject constructor(
         val displayName = if (signingUp) validateDisplayName(state.displayName) else null
 
         val invalid = email is Validated.Invalid || password is Validated.Invalid ||
-            username is UsernameValidation.Invalid || displayName is Validated.Invalid
+            username is UsernameValidation.Invalid || displayName is Validated.Invalid ||
+            (signingUp && !state.isAdult)
         if (invalid) {
             _uiState.update {
                 it.copy(
@@ -94,6 +97,7 @@ class AuthViewModel @Inject constructor(
                     passwordError = (password as? Validated.Invalid)?.rule,
                     usernameError = (username as? UsernameValidation.Invalid)?.rule,
                     displayNameError = (displayName as? Validated.Invalid)?.rule,
+                    isAdultMissing = signingUp && !state.isAdult,
                 )
             }
             return

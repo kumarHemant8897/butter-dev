@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,17 +13,21 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -54,6 +59,7 @@ fun AuthRoute(viewModel: AuthViewModel = hiltViewModel()) {
         onPasswordChange = viewModel::onPasswordChange,
         onUsernameChange = viewModel::onUsernameChange,
         onDisplayNameChange = viewModel::onDisplayNameChange,
+        onAdultChange = viewModel::onAdultChange,
         onModeChange = viewModel::onModeChange,
         onSubmit = viewModel::onSubmit,
     )
@@ -66,6 +72,7 @@ internal fun AuthScreen(
     onPasswordChange: (String) -> Unit,
     onUsernameChange: (String) -> Unit,
     onDisplayNameChange: (String) -> Unit,
+    onAdultChange: (Boolean) -> Unit,
     onModeChange: (AuthMode) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -139,6 +146,8 @@ internal fun AuthScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
+                if (signingUp) AdultCheckbox(state.isAdult, state.isAdultMissing, onAdultChange)
+
                 // Announced by screen readers when it appears.
                 Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     state.error?.let { error ->
@@ -206,6 +215,33 @@ internal fun AuthScreen(
     }
 }
 
+@Composable
+private fun AdultCheckbox(checked: Boolean, isMissing: Boolean, onChange: (Boolean) -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The whole row is the target, so the box itself takes no clicks.
+            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(vertical = Spacing.md))
+            Text(
+                stringResource(R.string.auth_adult),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = Spacing.md),
+            )
+        }
+        if (isMissing) {
+            Text(
+                stringResource(R.string.auth_error_adult),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
 private fun Validated.Rule.emailMessage(): Int = when (this) {
     Validated.Rule.BLANK -> R.string.auth_error_email_blank
     else -> R.string.auth_error_email_format
@@ -242,7 +278,7 @@ private fun UsernameRule.message(): Int = when (this) {
 private fun AuthScreenSignUpPreview() {
     ButterTheme {
         androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background) {
-            AuthScreen(AuthUiState(mode = AuthMode.SIGN_UP), {}, {}, {}, {}, {}, {})
+            AuthScreen(AuthUiState(mode = AuthMode.SIGN_UP), {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

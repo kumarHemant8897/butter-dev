@@ -141,6 +141,7 @@ internal fun DiscoverScreen(
         }
 
         if (state.search !is SearchState.Idle) {
+            foundPeopleSection(state, onOpenProfile, onFindPeople)
             searchSection(state, onSongClick, onRetrySearch, onOpenUrl)
             return@LazyColumn
         }
@@ -330,6 +331,22 @@ private fun previewState() = DiscoverUiState(
     feelings = SampleData.feelings.map { Mix(it, it, null, null) },
 )
 /** Replaces the browse sections while the user is searching. */
+private fun LazyListScope.foundPeopleSection(state: DiscoverUiState, onOpenProfile: (String) -> Unit, onFindPeople: () -> Unit) {
+    if (state.foundPeople.isEmpty()) return
+    item(key = "found-people-title") {
+        SectionHeader(
+            stringResource(R.string.discover_search_people),
+            actionLabel = stringResource(R.string.discover_action_see_all),
+            actionColor = MaterialTheme.colorScheme.primary,
+            onAction = onFindPeople,
+        )
+    }
+    items(state.foundPeople, key = { "found-${it.id}" }) { person ->
+        // Following happens on the profile, which knows whether a request is already waiting.
+        PersonRow(name = person.displayName, subtitle = "@${person.username}", avatarUrl = person.avatarUrl, onClick = { onOpenProfile(person.id) }) {}
+    }
+}
+
 private fun LazyListScope.searchSection(
     state: DiscoverUiState,
     onSongClick: (Int) -> Unit,

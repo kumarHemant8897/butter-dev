@@ -16,6 +16,9 @@ data class AuthUiState(
     val password: String = "",
     val username: String = "",
     val displayName: String = "",
+    /** Butter is for adults only, as the privacy policy says. Asked at sign-up, not stored. */
+    val isAdult: Boolean = false,
+    val isAdultMissing: Boolean = false,
     val emailError: Validated.Rule? = null,
     val passwordError: Validated.Rule? = null,
     val usernameError: UsernameRule? = null,

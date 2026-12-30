@@ -6,8 +6,6 @@
     <string name="home_eyebrow_night">Your night starts here</string>
     <string name="home_greeting">Hey, %1$s.</string>
     <string name="home_greeting_unknown">Hey, there.</string>
-    <string name="home_search_hint">Search your next obsession</string>
-    <string name="home_open_search">Open search</string>
 
     <string name="home_section_orbit">Back in your orbit</string>
     <string name="home_section_trending">Trending in India</string>
@@ -28,6 +26,8 @@
     <string name="story_help_close">Not now</string>
     <string name="story_next">Next story</string>
     <string name="story_previous">Previous story</string>
+    <string name="story_tap_next">Tap for the next story</string>
+    <string name="story_tap_close">Tap to close</string>
     <string name="story_close">Close story</string>
     <string name="story_close_viewers">Back to the story</string>
     <string name="story_apple_music">Open in Apple Music</string>

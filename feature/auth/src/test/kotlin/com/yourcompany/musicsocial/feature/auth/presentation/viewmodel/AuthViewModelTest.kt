@@ -109,6 +109,11 @@ class AuthViewModelTest {
         viewModel.onDisplayNameChange("  Hemant   Kumar ")
 
         viewModel.onSubmit()
+        assertEquals("not without the age check", emptyList<List<String>>(), auth.signUpAttempts)
+        assertEquals(true, viewModel.uiState.value.isAdultMissing)
+        viewModel.onAdultChange(true)
+
+        viewModel.onSubmit()
 
         assertEquals(
             listOf(listOf("hemant@example.com", "secret-pass", "hemantkumar", "Hemant Kumar")),
@@ -123,6 +128,7 @@ class AuthViewModelTest {
         fillSignIn()
         viewModel.onUsernameChange("hemantkumar")
         viewModel.onDisplayNameChange("Hemant Kumar")
+        viewModel.onAdultChange(true)
 
         viewModel.onSubmit()
 

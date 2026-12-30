@@ -1,13 +1,11 @@
 package com.yourcompany.musicsocial.feature.home.presentation.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
 import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.UserSummary
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,7 +55,6 @@ import com.yourcompany.musicsocial.core.designsystem.component.SongRow
 import com.yourcompany.musicsocial.core.designsystem.icon.AppIcons
 import com.yourcompany.musicsocial.core.designsystem.theme.AppShapes
 import com.yourcompany.musicsocial.core.designsystem.theme.ButterTheme
-import com.yourcompany.musicsocial.core.designsystem.theme.Dimens
 import com.yourcompany.musicsocial.core.designsystem.theme.Spacing
 import com.yourcompany.musicsocial.core.domain.model.Artist
 import com.yourcompany.musicsocial.core.domain.model.Song
@@ -103,6 +98,7 @@ internal fun HomeRoute(
         onFindSong = onOpenSearch,
         onNext = storiesViewModel::onNext,
         onPrevious = storiesViewModel::onPrevious,
+        onTimeUp = storiesViewModel::onTimeUp,
         onHold = storiesViewModel::onHold,
         onClose = storiesViewModel::onClose,
         onOpenViewers = storiesViewModel::onOpenViewers,
@@ -117,7 +113,6 @@ internal fun HomeRoute(
         storyActions = storyActions,
         contentPadding = contentPadding,
         actions = HomeActions(
-            onOpenSearch = onOpenSearch,
             onChartSongClick = viewModel::onChartSongClick,
             onRecentSongClick = viewModel::onRecentSongClick,
             onRetryChart = viewModel::onRetryChart,
@@ -129,7 +124,6 @@ internal fun HomeRoute(
 }
 
 internal data class HomeActions(
-    val onOpenSearch: () -> Unit = {},
     val onChartSongClick: (Int) -> Unit = {},
     val onRecentSongClick: (Int) -> Unit = {},
     val onRetryChart: () -> Unit = {},
@@ -158,16 +152,8 @@ internal fun HomeScreen(
             )
         }
         if (stories.me != null) {
-            item(key = "stories") { StoriesRow(stories, storyActions, Modifier.padding(bottom = Spacing.lg)) }
+            item(key = "stories") { StoriesRow(stories, storyActions, Modifier.padding(bottom = Spacing.sm)) }
         }
-        item(key = "search") {
-            SearchEntry(
-                hint = stringResource(R.string.home_search_hint),
-                onClick = actions.onOpenSearch,
-                modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
-            )
-        }
-
         if (state.recentlyPlayed.isNotEmpty()) {
             item(key = "orbit-title") { SectionHeader(stringResource(R.string.home_section_orbit)) }
             item(key = "orbit") {
@@ -356,27 +342,6 @@ private fun ChartRow(song: Song, index: Int, state: HomeUiState, actions: HomeAc
             RowAction(AppIcons.ArrowUpRight, stringResource(R.string.home_open_apple_music, song.title), onClick = { actions.onOpenUrl(url) })
         },
     )
-}
-
-/** Looks like a search field; tapping it opens Discover, where searching happens. */
-@Composable
-private fun SearchEntry(hint: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.home_open_search)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(Dimens.fieldHeight)
-            .clip(AppShapes.Field)
-            .background(ButterTheme.colors.card)
-            .border(1.dp, ButterTheme.colors.divider.copy(alpha = 0.6f), AppShapes.Field)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .padding(horizontal = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(AppIcons.Search), contentDescription = null, tint = ButterTheme.colors.textSecondary, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(Spacing.sm + 2.dp))
-        Text(hint, style = MaterialTheme.typography.bodyMedium, color = ButterTheme.colors.textSecondary, maxLines = 1)
-    }
 }
 
 private const val TOP_ROWS = 5

@@ -15,6 +15,9 @@
     <string name="auth_switch_to_sign_in">Already have an account? Sign in</string>
     <string name="auth_password_hint">At least 8 characters</string>
 
+    <string name="auth_adult">I am 18 or older</string>
+    <string name="auth_error_adult">Butter is only for people aged 18 and over</string>
+
     <string name="auth_notice_confirm_email">Check your inbox and confirm your email, then sign in.</string>
 
     <string name="auth_error_email_blank">Enter your email</string>

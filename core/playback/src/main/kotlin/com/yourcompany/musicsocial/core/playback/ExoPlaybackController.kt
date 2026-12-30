@@ -141,7 +141,7 @@ internal class ExoPlaybackController @Inject constructor(
 
     override fun next() {
         scope.launch {
-            if (queue?.next(auto = false) != null) loadCurrent()
+            if (queue?.next() != null) loadCurrent()
         }
     }
 
@@ -291,9 +291,9 @@ internal class ExoPlaybackController @Inject constructor(
                 player.seekTo(0)
                 player.play()
             }
-            q.next(auto = true) != null -> loadCurrent()
             else -> {
-                // End of the queue: rewind so pressing play starts the last song again.
+                // Apple allows previews to promote a song, not as a stream of music, so the next one
+                // waits for a tap. Rewind so pressing play starts this one again.
                 player.seekTo(0)
                 player.pause()
                 updateProgress()

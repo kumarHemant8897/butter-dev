@@ -2,7 +2,7 @@
 <resources>
     <string name="discover_eyebrow">Outside your algorithm</string>
     <string name="discover_title">Find your frequency.</string>
-    <string name="discover_search_hint">Songs, artists, albums</string>
+    <string name="discover_search_hint">Songs, artists, people</string>
     <string name="discover_section_repeat">The night\'s on repeat</string>
     <string name="discover_section_longer">Stay a little longer</string>
     <string name="discover_community_favorite">Listeners\' choice</string>
@@ -27,6 +27,7 @@
     <string name="discover_people_empty_title">No one else is here yet</string>
     <string name="discover_people_empty_message">Invite a friend from your profile. People who join Butter will show up here.</string>
     <string name="discover_retry">Try again</string>
+    <string name="discover_search_people">People</string>
     <string name="discover_search_results">Songs</string>
     <string name="discover_search_empty_title">No songs found</string>
     <string name="discover_search_empty_message">Nothing matched \"%1$s\". Try the song or artist name.</string>

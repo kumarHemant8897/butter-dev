@@ -56,12 +56,19 @@ class StoriesViewModelTest {
     }
 
     @Test
-    fun `watching plays the song, tells the owner once and moves on until the last story closes`() {
+    fun `watching plays the song, tells the owner once and only moves on when tapped`() {
         daily.others = listOf(story("u1"), story("u2"))
         val viewModel = viewModel()
 
         viewModel.onOpenFriend("u1")
         assertEquals(listOf(song("1")) to 0, playback.playRequests.last())
+        viewModel.onTimeUp()
+        viewModel.onHold(true)
+        viewModel.onHold(false)
+        assertEquals("u1", viewModel.uiState.value.player?.story?.user?.id)
+        assertFalse(viewModel.uiState.value.player!!.isRunning)
+        assertFalse(playback.state.value.isPlaying)
+        assertEquals(0, playback.toggleCount)
         viewModel.onNext()
         assertEquals("u2", viewModel.uiState.value.player?.story?.user?.id)
         viewModel.onPrevious()

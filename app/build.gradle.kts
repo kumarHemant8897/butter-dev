@@ -39,8 +39,8 @@ android {
         // Permanent: another id is another app, so installed copies would not update. The code
         // package (namespace above) is independent of it.
         applicationId = "io.github.kumarhemant8897.butter"
-        versionCode = 5
-        versionName = "0.3.2"
+        versionCode = 6
+        versionName = "0.3.3"
     }
 
     buildFeatures {
