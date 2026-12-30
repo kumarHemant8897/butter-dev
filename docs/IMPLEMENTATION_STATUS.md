@@ -128,6 +128,15 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 - Reports by or about a deleted account are deleted with it.
 - `web/privacy/index.html` and `web/delete-account/index.html` are hosted with GitHub Pages from the `gh-pages` branch, which holds only the `web` folder. After changing a page, commit it and run `git push origin "$(git subtree split --prefix=web):refs/heads/gh-pages"`. `INVITE_WEB_URL` and `PRIVACY_POLICY_URL` in `local.properties` point there.
 
+## v0.3.2: song of the day as stories (29 December 2026, not released)
+
+Checked with unit tests, the database tests and the local stack's API. Migration 15 was pushed to the hosted project on 30 December 2026; signed-out access is refused there. **Not checked on a phone.**
+
+- Home: a row of circles above the search box replaces the large "Songs of the day" cards. Your story is first; friends' unwatched stories have a coloured ring and come before the watched ones.
+- A story fills the screen, plays 15 seconds of the preview and moves on to the next friend. Tap right or left to move, hold to pause. It takes over the player, so music that was playing does not resume afterwards.
+- Your own story shows "Seen by" with the list of people, and can be removed there. A new song starts with no views.
+- Migration 15 (`20261229000015_story_views.sql`): only the owner sees who watched; checked by `story_views_test.sql`.
+
 ## Testing on two phones (same Wi-Fi)
 
 1. On the PC: `supabase start` in `backend/`. The PC must stay on, on the same Wi-Fi as both phones. Windows Firewall has an inbound rule "Butter local Supabase (54321)" limited to the local subnet.

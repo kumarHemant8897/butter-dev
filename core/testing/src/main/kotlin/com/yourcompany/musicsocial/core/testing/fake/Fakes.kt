@@ -254,7 +254,13 @@ class FakePlaybackController : PlaybackController {
         toggleCount++
     }
 
-    override fun pause() = Unit
+    var pauseCount = 0
+        private set
+
+    override fun pause() {
+        pauseCount++
+        if (_state.value.isPlaying) _state.value = _state.value.copy(status = PlaybackState.Status.PAUSED)
+    }
 
     override fun next() {
         nextCount++
@@ -507,6 +513,19 @@ class FakeDailySongRepository(private val me: UserSummary = UserSummary("me", "m
         _myPickId.value = null
         return AppResult.Success(Unit)
     }
+
+    val seen = mutableListOf<String>()
+    var viewers: List<com.yourcompany.musicsocial.core.domain.model.StoryViewer> = emptyList()
+
+    override suspend fun markSeen(story: DailySong): AppResult<Unit> {
+        failWith?.let { return AppResult.Failure(it) }
+        seen += story.user.id
+        others = others.map { if (it.user.id == story.user.id) it.copy(isSeen = true) else it }
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun getMyViewers(): AppResult<List<com.yourcompany.musicsocial.core.domain.model.StoryViewer>> =
+        failWith?.let { AppResult.Failure(it) } ?: AppResult.Success(viewers)
 
     override fun clear() {
         _myPickId.value = null

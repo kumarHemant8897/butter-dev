@@ -5,6 +5,7 @@ import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import com.yourcompany.musicsocial.data.user.datasource.DailySongDto
 import com.yourcompany.musicsocial.data.user.datasource.DailySongRemoteDataSource
+import com.yourcompany.musicsocial.data.user.datasource.StoryViewerDto
 import com.yourcompany.musicsocial.data.user.mapper.StoredSongFields
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -20,6 +21,17 @@ class DailySongRepositoryImplTest {
         override suspend fun getFeed() = AppResult.Success(rows)
         override suspend fun set(song: StoredSongFields) = writeResult
         override suspend fun delete(songId: String) = writeResult
+        val seen = mutableListOf<Pair<String, String>>()
+        override suspend fun markSeen(ownerId: String, songId: String): AppResult<Unit> {
+            seen += ownerId to songId
+            return writeResult
+        }
+        override suspend fun getMyViewers() = AppResult.Success(
+            listOf(
+                StoryViewerDto("u2", "luna", "Luna", null, "2026-11-11T10:00:00+00:00"),
+                StoryViewerDto("u3", "ben", "Ben", null, "soon"),
+            ),
+        )
         override fun currentUserId() = "me"
     }
 
@@ -39,6 +51,19 @@ class DailySongRepositoryImplTest {
         assertEquals(listOf("u2", "me"), feed.map { it.user.id })
         assertEquals("Artist", feed.first().song.artistNames)
         assertEquals("itunes:2", repository.myPickId.value)
+    }
+
+    @Test
+    fun `stories carry seen and view count, and a watched one is reported to its owner`() = runTest {
+        remote.rows = listOf(row("u2", "itunes:1").copy(seen = true), row("me", "itunes:2").copy(viewCount = 3))
+
+        val feed = (repository.getFeed() as AppResult.Success).data
+        assertEquals(listOf(true, false), feed.map { it.isSeen })
+        assertEquals(3, feed.last().viewCount)
+
+        repository.markSeen(feed.first())
+        assertEquals(listOf("u2" to "itunes:1"), remote.seen)
+        assertEquals(listOf("u2"), (repository.getMyViewers() as AppResult.Success).data.map { it.user.id })
     }
 
     @Test

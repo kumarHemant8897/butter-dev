@@ -17,7 +17,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 
-/** `public.daily_songs` (migration 13). The server sets the day and time, and RLS decides who sees what. */
+/** `public.daily_songs` (migration 13) and who saw them (migration 15). The server sets the day and time, and RLS decides who sees what. */
 internal interface DailySongRemoteDataSource {
     suspend fun getFeed(): AppResult<List<DailySongDto>>
 
@@ -25,10 +25,24 @@ internal interface DailySongRemoteDataSource {
 
     suspend fun delete(songId: String): AppResult<Unit>
 
+    suspend fun markSeen(ownerId: String, songId: String): AppResult<Unit>
+
+    suspend fun getMyViewers(): AppResult<List<StoryViewerDto>>
+
     fun currentUserId(): String?
 }
 
-/** One row of `daily_song_feed()`. */
+/** One row of `my_story_viewers()`. */
+@Serializable
+internal data class StoryViewerDto(
+    @SerialName("user_id") val userId: String,
+    val username: String,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("viewed_at") val viewedAt: String,
+)
+
+/** One row of `daily_song_stories()`. */
 @Serializable
 internal data class DailySongDto(
     @SerialName("user_id") val userId: String,
@@ -43,6 +57,8 @@ internal data class DailySongDto(
     @SerialName("external_url") val externalUrl: String? = null,
     @SerialName("duration_ms") val durationMs: Long = 0,
     @SerialName("created_at") val createdAt: String,
+    val seen: Boolean = false,
+    @SerialName("view_count") val viewCount: Int = 0,
 )
 
 internal class SupabaseDailySongRemoteDataSource @Inject constructor(
@@ -51,7 +67,7 @@ internal class SupabaseDailySongRemoteDataSource @Inject constructor(
 ) : DailySongRemoteDataSource {
 
     override suspend fun getFeed(): AppResult<List<DailySongDto>> =
-        supabase.call(logger, "daily.feed") { client -> client.postgrest.rpc("daily_song_feed").decodeList<DailySongDto>() }
+        supabase.call(logger, "daily.feed") { client -> client.postgrest.rpc("daily_song_stories").decodeList<DailySongDto>() }
 
     override suspend fun set(song: StoredSongFields): AppResult<Unit> =
         supabase.call(logger, "daily.set") { client ->
@@ -77,6 +93,18 @@ internal class SupabaseDailySongRemoteDataSource @Inject constructor(
                 }
             }
         }.map { }
+
+    override suspend fun markSeen(ownerId: String, songId: String): AppResult<Unit> =
+        supabase.call(logger, "daily.seen") { client ->
+            val params = buildJsonObject {
+                put("story_owner", ownerId)
+                put("story_song", songId)
+            }
+            client.postgrest.rpc("mark_story_seen", params)
+        }.map { }
+
+    override suspend fun getMyViewers(): AppResult<List<StoryViewerDto>> =
+        supabase.call(logger, "daily.viewers") { client -> client.postgrest.rpc("my_story_viewers").decodeList<StoryViewerDto>() }
 
     override fun currentUserId(): String? = supabase.clientOrNull()?.auth?.currentUserOrNull()?.id
 }

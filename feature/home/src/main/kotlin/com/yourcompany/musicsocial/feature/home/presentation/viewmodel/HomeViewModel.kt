@@ -3,12 +3,10 @@ package com.yourcompany.musicsocial.feature.home.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yourcompany.musicsocial.core.domain.model.AuthState
-import com.yourcompany.musicsocial.core.domain.model.DailySong
 import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.playback.PlaybackController
 import com.yourcompany.musicsocial.core.domain.repository.AuthRepository
-import com.yourcompany.musicsocial.core.domain.repository.DailySongRepository
 import com.yourcompany.musicsocial.core.domain.repository.MusicRepository
 import com.yourcompany.musicsocial.core.domain.repository.UserRepository
 import com.yourcompany.musicsocial.core.domain.result.fold
@@ -45,18 +43,15 @@ class HomeViewModel @Inject constructor(
     private val userRepository: UserRepository,
     private val musicRepository: MusicRepository,
     private val playbackController: PlaybackController,
-    private val dailySongRepository: DailySongRepository,
 ) : ViewModel() {
 
     private val reloadCount = MutableStateFlow(0)
     private val chart = MutableStateFlow<ChartState>(ChartState.Loading)
     private val mixes = MutableStateFlow<List<Mix>>(emptyList())
-    private val dailySongs = MutableStateFlow<List<DailySong>?>(null)
 
     init {
         loadChart()
         loadMixes()
-        loadDailySongs()
     }
 
     /** Called when the screen becomes visible again, so a name changed in Edit profile shows up. */
@@ -65,21 +60,7 @@ class HomeViewModel @Inject constructor(
         // A failed chart gets another chance when the user comes back; a loaded one is kept.
         if (chart.value is ChartState.Error) loadChart()
         if (mixes.value.isEmpty()) loadMixes()
-        loadDailySongs()
     }
-
-    /** Failures are quiet: the last list stays, or the section stays hidden until the next visit. */
-    private fun loadDailySongs() {
-        viewModelScope.launch {
-            dailySongRepository.getFeed().fold(
-                onSuccess = { list -> dailySongs.value = list },
-                onFailure = { },
-            )
-        }
-    }
-
-    /** Plays everyone's songs of the day, starting with [index]. */
-    fun onDailySongClick(index: Int) = play(dailySongs.value.orEmpty().map { it.song }, index)
 
     /** The row is decoration: if mixes cannot be loaded it stays hidden and is tried again on the next visit. */
     private fun loadMixes() {
@@ -152,8 +133,6 @@ class HomeViewModel @Inject constructor(
             isActiveSongPlaying = playback.isPlaying,
         )
     }.combine(mixes) { state, list -> state.copy(mixes = list) }
-        .combine(dailySongs) { state, list -> state.copy(dailySongs = list) }
-        .combine(authRepository.authState) { state, auth -> state.copy(myUserId = (auth as? AuthState.SignedIn)?.userId) }
         .stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),

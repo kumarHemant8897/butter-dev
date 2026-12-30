@@ -2,10 +2,7 @@ package com.yourcompany.musicsocial.feature.home.presentation.viewmodel
 
 import app.cash.turbine.test
 import com.yourcompany.musicsocial.core.domain.model.AuthState
-import com.yourcompany.musicsocial.core.domain.model.DailySong
 import com.yourcompany.musicsocial.core.domain.model.Song
-import com.yourcompany.musicsocial.core.domain.model.UserSummary
-import com.yourcompany.musicsocial.core.testing.fake.FakeDailySongRepository
 import com.yourcompany.musicsocial.core.domain.model.UserProfile
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.testing.MainDispatcherRule
@@ -45,40 +42,7 @@ class HomeViewModelTest {
         auth: AuthState = AuthState.SignedIn("u1", null),
         users: FakeUserRepository = FakeUserRepository(meId = "u1", initialProfiles = listOf(ada)),
         network: FakeNetworkMonitor = FakeNetworkMonitor(),
-    ) = HomeViewModel(eveningClock, network, FakeAuthRepository(auth), users, music, playback, daily)
-
-    private val daily = FakeDailySongRepository(UserSummary("u1", "ada", "Ada Lovelace", null))
-
-    @Test
-    fun `songs of the day show my pick and my friends' and play as one list`() = runTest {
-        daily.pick(song("90"))
-        daily.others = listOf(DailySong(UserSummary("u2", "luna", "Luna", null), song("91"), Instant.EPOCH))
-        val viewModel = viewModel()
-
-        viewModel.uiState.test {
-            val state = expectMostRecentItem()
-            assertEquals(listOf("u1", "u2"), state.dailySongs?.map { it.user.id })
-            assertEquals("u1", state.myUserId)
-
-            viewModel.onDailySongClick(1)
-            assertEquals(listOf(song("90"), song("91")) to 1, playback.playRequests.last())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `songs of the day stay hidden when they cannot be loaded and come back on the next visit`() = runTest {
-        daily.failWith = AppError.Network.Unavailable
-        val viewModel = viewModel()
-
-        viewModel.uiState.test {
-            assertNull(expectMostRecentItem().dailySongs)
-            daily.failWith = null
-            viewModel.refresh()
-            assertEquals(emptyList<DailySong>(), expectMostRecentItem().dailySongs)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
+    ) = HomeViewModel(eveningClock, network, FakeAuthRepository(auth), users, music, playback)
 
     @Test
     fun `greeting boundaries follow the local hour`() {

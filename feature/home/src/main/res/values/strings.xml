@@ -17,9 +17,31 @@
     <string name="home_section_mixes">Made for every mood</string>
     <string name="home_open_mix">Open the %1$s mix</string>
 
-    <string name="home_section_daily">Songs of the day</string>
-    <string name="home_daily_you">You</string>
-    <string name="home_daily_hint">Play a song and tap “Song of the day” in the player. Your followers will see it here for 24 hours.</string>
+    <string name="story_yours">Your story</string>
+    <string name="story_open_yours">Watch your story</string>
+    <string name="story_add">Add your song of the day</string>
+    <string name="story_open_new">Watch %1$s\'s new story</string>
+    <string name="story_open_seen">Watch %1$s\'s story again</string>
+    <string name="story_help_title">Share your song of the day</string>
+    <string name="story_help_message">Play a song, then tap “Song of the day” in the player. Your followers see it as a story for 24 hours, and you can see who watched it.</string>
+    <string name="story_help_find">Find a song</string>
+    <string name="story_help_close">Not now</string>
+    <string name="story_next">Next story</string>
+    <string name="story_previous">Previous story</string>
+    <string name="story_close">Close story</string>
+    <string name="story_close_viewers">Back to the story</string>
+    <string name="story_apple_music">Open in Apple Music</string>
+    <string name="story_seen_by">Seen by</string>
+    <string name="story_remove">Remove story</string>
+    <plurals name="story_views">
+        <item quantity="one">Seen by %1$d</item>
+        <item quantity="other">Seen by %1$d</item>
+    </plurals>
+    <string name="story_no_views">No views yet</string>
+    <string name="story_no_views_message">When a follower watches your story, they show up here.</string>
+    <string name="story_now">now</string>
+    <string name="story_minutes">%1$dm</string>
+    <string name="story_hours">%1$dh</string>
 
     <string name="home_play">Play a preview of %1$s</string>
     <string name="home_pause">Pause %1$s</string>

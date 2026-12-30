@@ -2,6 +2,7 @@ package com.yourcompany.musicsocial.data.user.repository
 
 import com.yourcompany.musicsocial.core.domain.model.DailySong
 import com.yourcompany.musicsocial.core.domain.model.Song
+import com.yourcompany.musicsocial.core.domain.model.StoryViewer
 import com.yourcompany.musicsocial.core.domain.model.UserSummary
 import com.yourcompany.musicsocial.core.domain.repository.DailySongRepository
 import com.yourcompany.musicsocial.core.domain.result.AppResult
@@ -47,6 +48,15 @@ internal class DailySongRepositoryImpl @Inject constructor(
         return remote.delete(songId).onFailure { _myPickId.value = before }
     }
 
+    override suspend fun markSeen(story: DailySong): AppResult<Unit> = remote.markSeen(story.user.id, story.song.id)
+
+    override suspend fun getMyViewers(): AppResult<List<StoryViewer>> =
+        remote.getMyViewers().map { rows ->
+            rows.mapNotNull { row ->
+                parseSupabaseTimestamp(row.viewedAt)?.let { StoryViewer(UserSummary(row.userId, row.username, row.displayName, row.avatarUrl), it) }
+            }
+        }
+
     override fun clear() {
         _myPickId.value = null
     }
@@ -59,6 +69,8 @@ internal class DailySongRepositoryImpl @Inject constructor(
                 user = UserSummary(userId, username, displayName, avatarUrl),
                 song = StoredSongFields(songId, title, artistNames, albumTitle, artworkUrl, externalUrl, durationMs).toSong(),
                 pickedAt = pickedAt,
+                isSeen = seen,
+                viewCount = viewCount,
             )
         }
     }
