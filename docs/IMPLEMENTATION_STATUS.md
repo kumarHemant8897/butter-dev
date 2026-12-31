@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated 31 December 2026. The current release is **v0.3.3**; **v0.3.4** (versionCode 7) is built but not released. Phases 1–4 are done; push notifications are not built yet.
+Last updated 31 December 2026. The current release is **v0.3.4** (versionCode 7). Phases 1–4 are done; push notifications are not built yet.
 The table below is from v0.2.0; each later version has its own section.
 Phases 1–3 were first tested against a local Supabase stack (see "Testing on two phones"). Phase 4 and the v0.1.0 build were then verified on a phone
 against the hosted `butter-dev` project over HTTPS (see "Hosted backend and shareable build").
@@ -129,9 +129,9 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 - Reports by or about a deleted account are deleted with it.
 - `web/privacy/index.html` and `web/delete-account/index.html` are hosted with GitHub Pages from the `gh-pages` branch, which holds only the `web` folder. After changing a page, commit it and run `git push origin "$(git subtree split --prefix=web):refs/heads/gh-pages"`. `INVITE_WEB_URL` and `PRIVACY_POLICY_URL` in `local.properties` point there.
 
-## v0.3.4: change groups and playlists, unsent messages, welcome screen (31 December 2026, not released)
+## v0.3.4: change groups and playlists, unsent messages, welcome screen (released on GitHub 31 December 2026)
 
-Checked with unit tests, all database tests and the local stack's API. **Not checked on a phone or an emulator.** Migration 16 is on the hosted project since 31 December 2026; v0.3.3 keeps working with it.
+Checked with unit tests, all database tests and the local stack's API. The owner tried it on a phone before release. Migration 16 is on the hosted project since 31 December 2026; v0.3.3 keeps working with it.
 
 - Groups: any member adds people they are connected with (up to 50 in a group); the owner renames it. New members see messages from the moment they joined, not earlier ones; the database enforces this. When the owner leaves, the longest-standing member becomes the owner.
 - Playlists: "Edit playlist" changes the name and who sees it. The ⋯ button on a song moves it to the top, up or down, or removes it.
@@ -203,7 +203,7 @@ None for testers. Push notifications need a Firebase project (the hosted backend
 
 ## Next steps
 
-1. Check v0.3.4 on a phone, then release it.
+1. Collect feedback on v0.3.4 from testers.
 2. Make sure `butter://reset-password` is in the hosted project's redirect URLs.
 3. Push notifications (Firebase Cloud Messaging plus a server function), which needs a Firebase project.
 4. Before a Play Store release: email confirmation with a real email sender, crash reporting. Draft store text: [STORE_LISTING.md](STORE_LISTING.md).

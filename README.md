@@ -13,7 +13,7 @@ Free, for Android 8.0 or newer. No GitHub account needed.
 A music-first social app for Android: listen, follow friends, swap songs in chat and find new music together.
 Built with Kotlin, Jetpack Compose and Supabase. Visual language: **Afterglow** (dark, violet for action, lime for presence).
 
-> Status: **in testing.** v0.3.3 (31 December 2026) is the current release and runs against a hosted Supabase project.
+> Status: **in testing.** v0.3.4 (31 December 2026) is the current release and runs against a hosted Supabase project.
 > See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for exactly what works and what was verified on a device.
 
 ## Screenshots
