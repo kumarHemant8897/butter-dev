@@ -1,11 +1,20 @@
 # Butter
 
+## [⬇️ Download Butter for Android](https://github.com/kumarHemant8897/butter-dev/releases/latest)
+
+Free, for Android 8.0 or newer. No GitHub account needed.
+
+1. Open the link above on your phone and tap the **Butter `.apk`** file under **Assets** (not "Source code").
+2. Open the downloaded file. If Android asks, allow your browser to install apps.
+3. Tap **Install**, then create your account. You must be 18 or older.
+
+## About
+
 A music-first social app for Android: listen, follow friends, swap songs in chat and find new music together.
 Built with Kotlin, Jetpack Compose and Supabase. Visual language: **Afterglow** (dark, violet for action, lime for presence).
 
-> Status: **Phase 4 done, in testing.** A signed test build (`v0.2.0`, 22 November 2026: "More like this" on the Player
-> and mood mixes on Home; v0.3.3 is built but not released) runs against a hosted Supabase project and is being shared with testers. Push notifications are next. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)
-> for exactly what works and what was verified on a device.
+> Status: **in testing.** v0.3.3 (31 December 2026) is the current release and runs against a hosted Supabase project.
+> See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for exactly what works and what was verified on a device.
 
 ## Screenshots
 

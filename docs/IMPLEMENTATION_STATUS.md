@@ -128,7 +128,7 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 - Reports by or about a deleted account are deleted with it.
 - `web/privacy/index.html` and `web/delete-account/index.html` are hosted with GitHub Pages from the `gh-pages` branch, which holds only the `web` folder. After changing a page, commit it and run `git push origin "$(git subtree split --prefix=web):refs/heads/gh-pages"`. `INVITE_WEB_URL` and `PRIVACY_POLICY_URL` in `local.properties` point there.
 
-## v0.3.3: one search, 18+ check, no automatic playback (30 December 2026, not released)
+## v0.3.3: one search, 18+ check, no automatic playback (30 December 2026, released on GitHub 31 December 2026)
 
 - Home has no search box. Discover's search finds people (up to 5, "See all" opens the full people search) as well as songs.
 - Creating an account needs "I am 18 or older", as the privacy policy says. The answer is not stored.

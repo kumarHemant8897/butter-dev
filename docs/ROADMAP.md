@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release: **v0.2.0** (22 November 2026), shared with testers. **v0.3.0** is checked on a phone but not released. What works and what was verified: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+Current release: **v0.3.3** (31 December 2026), on [GitHub Releases](https://github.com/kumarHemant8897/butter-dev/releases/latest). What works and what was verified: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 | Phase | Goal | Status and main work |
 |---|---|---|
