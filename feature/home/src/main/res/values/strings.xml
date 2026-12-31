@@ -31,6 +31,7 @@
     <string name="story_close">Close story</string>
     <string name="story_close_viewers">Back to the story</string>
     <string name="story_apple_music">Open in Apple Music</string>
+    <string name="story_preview_credit">Preview provided courtesy of iTunes</string>
     <string name="story_seen_by">Seen by</string>
     <string name="story_remove">Remove story</string>
     <plurals name="story_views">

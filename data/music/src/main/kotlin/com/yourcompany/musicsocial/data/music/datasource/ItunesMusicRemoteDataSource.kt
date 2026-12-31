@@ -161,7 +161,7 @@ internal class ItunesMusicRemoteDataSource @Inject constructor(
             client.newCall(request).await().use { response ->
                 if (!response.isSuccessful) {
                     // iTunes answers 403 (not 429) when the rate limit is exceeded; both mean "try again later".
-                    val error = if (response.code == 403 || response.code == 429) AppError.Server(429) else response.code.toAppError()
+                    val error = if (response.code == 403 || response.code == 429) AppError.RateLimited else response.code.toAppError()
                     logger.warn(LogCategory.Network, "$operation failed: HTTP ${response.code}")
                     AppResult.Failure(error)
                 } else {

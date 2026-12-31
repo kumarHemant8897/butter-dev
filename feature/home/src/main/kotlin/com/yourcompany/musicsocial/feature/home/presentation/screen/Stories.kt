@@ -76,6 +76,7 @@ import com.yourcompany.musicsocial.core.designsystem.icon.AppIcons
 import com.yourcompany.musicsocial.core.designsystem.theme.AppShapes
 import com.yourcompany.musicsocial.core.designsystem.theme.ButterTheme
 import com.yourcompany.musicsocial.core.designsystem.theme.Spacing
+import com.yourcompany.musicsocial.core.domain.link.appleMusicUrl
 import com.yourcompany.musicsocial.core.domain.model.DailySong
 import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.model.UserSummary
@@ -317,8 +318,15 @@ internal fun StoryPlayer(state: StoryPlayerState, actions: StoryActions, modifie
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = Spacing.xs),
                 )
-                // Apple's terms require a link to the song next to every preview.
-                song.externalUrl?.let { url ->
+                // Apple's terms: the credit and a link to the song next to every preview.
+                Text(
+                    stringResource(R.string.story_preview_credit),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.75f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = Spacing.sm),
+                )
+                song.appleMusicUrl?.let { url ->
                     TextButton(onClick = { actions.onOpenUrl(url) }, modifier = Modifier.padding(top = Spacing.sm)) {
                         Text(stringResource(R.string.story_apple_music), color = Color.White)
                     }

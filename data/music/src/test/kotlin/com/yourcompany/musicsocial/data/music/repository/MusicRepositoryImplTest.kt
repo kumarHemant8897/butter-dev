@@ -30,7 +30,12 @@ import java.time.ZoneOffset
 class MusicRepositoryImplTest {
 
     private val now = Instant.parse("2026-11-09T12:00:00Z")
-    private val clock = Clock.fixed(now, ZoneOffset.UTC)
+    private var time = now
+    private val clock = object : Clock() {
+        override fun instant(): Instant = time
+        override fun getZone() = ZoneOffset.UTC
+        override fun withZone(zone: java.time.ZoneId): Clock = this
+    }
     private val remote = mockk<MusicRemoteDataSource>()
     private val songDao = mockk<SongDao>(relaxUnitFun = true)
     private val logger = mockk<AppLogger>(relaxed = true)
@@ -123,12 +128,54 @@ class MusicRepositoryImplTest {
     }
 
     @Test
-    fun `the preview address comes from the provider each time`() = runTest {
+    fun `a preview address is looked up once and then remembered for a while`() = runTest {
         coEvery { remote.getPreviewUrl("s1") } returns AppResult.Success("https://audio-ssl.itunes.apple.com/a.m4a")
         coEvery { remote.getPreviewUrl("gone") } returns AppResult.Failure(AppError.NotFound)
 
         assertEquals("https://audio-ssl.itunes.apple.com/a.m4a", repository.getPreviewUrl("s1").getOrNull())
         assertEquals(AppResult.Failure(AppError.NotFound), repository.getPreviewUrl("gone"))
+
+        repository.getPreviewUrl("s1")
+        coVerify(exactly = 1) { remote.getPreviewUrl("s1") }
+
+        time = now.plusSeconds(31 * 60)
+        repository.getPreviewUrl("s1")
+        coVerify(exactly = 2) { remote.getPreviewUrl("s1") }
+    }
+
+    @Test
+    fun `a song found by search plays without another request`() = runTest {
+        coEvery { remote.searchSongs("lofi", 0, any()) } returns
+            AppResult.Success(listOf(remoteSong("a").copy(previewUrl = "https://audio-ssl.itunes.apple.com/a.m4a")))
+
+        repository.searchSongs("lofi", PageRequest())
+
+        assertEquals("https://audio-ssl.itunes.apple.com/a.m4a", repository.getPreviewUrl("a").getOrNull())
+        coVerify(exactly = 0) { remote.getPreviewUrl(any()) }
+    }
+
+    @Test
+    fun `the same search is not sent twice, but a failed one is`() = runTest {
+        coEvery { remote.searchSongs(any(), 0, any()) } returns AppResult.Failure(AppError.RateLimited)
+        assertEquals(AppResult.Failure(AppError.RateLimited), repository.searchSongs("lofi", PageRequest()))
+
+        coEvery { remote.searchSongs(any(), 0, any()) } returns AppResult.Success(listOf(remoteSong("a")))
+        repository.searchSongs("lofi", PageRequest())
+        assertEquals(listOf("a"), repository.searchSongs(" LoFi ", PageRequest()).getOrNull()!!.items.map { it.id })
+
+        coVerify(exactly = 2) { remote.searchSongs(any(), any(), any()) }
+    }
+
+    @Test
+    fun `an older chart is shown when the provider refuses a new one`() = runTest {
+        coEvery { remote.getTopSongs(any()) } returns AppResult.Success(listOf(remoteSong("a")))
+        repository.getTopSongs(1)
+
+        time = now.plusSeconds(31 * 60)
+        coEvery { remote.getTopSongs(any()) } returns AppResult.Failure(AppError.RateLimited)
+
+        assertEquals(listOf("a"), repository.getTopSongs(1).getOrNull()?.map { it.id })
+        coVerify(exactly = 2) { remote.getTopSongs(any()) }
     }
 
     @Test

@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.res.pluralStringResource
+import com.yourcompany.musicsocial.core.domain.link.appleMusicUrl
 import com.yourcompany.musicsocial.core.domain.model.Playlist
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -125,7 +126,7 @@ private fun LibrarySongRow(song: Song, lists: LibraryLists, onClick: () -> Unit,
             onClick = onClick,
         ),
         // Apple's terms require a link to the song in Apple Music next to every preview.
-        secondaryAction = song.externalUrl?.let { url ->
+        secondaryAction = song.appleMusicUrl?.let { url ->
             RowAction(AppIcons.ArrowUpRight, stringResource(R.string.profile_open_apple_music, song.title), onClick = { onOpenUrl(url) })
         },
     )

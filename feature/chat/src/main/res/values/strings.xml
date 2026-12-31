@@ -68,6 +68,8 @@
     <string name="chat_shared_song">Shared a song</string>
     <string name="chat_play_song">Play a preview of %1$s</string>
     <string name="chat_pause_song">Pause %1$s</string>
+    <string name="chat_preview_credit">Preview provided courtesy of iTunes</string>
+    <string name="chat_open_apple_music">Open in Apple Music</string>
     <string name="chat_shared_playlist">Shared a playlist</string>
     <string name="chat_too_long">Messages can be up to 4000 characters.</string>
 </resources>

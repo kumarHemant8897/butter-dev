@@ -74,15 +74,42 @@ internal class MusicRepositoryImpl @Inject constructor(
         if (trimmed.length < MIN_QUERY_LENGTH) return AppResult.Success(Page(emptyList(), nextCursor = null))
 
         val offset = page.cursor?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        val key = SearchKey(trimmed.lowercase(), offset, page.limit)
+        searches[key]?.let { (fetchedAt, cached) -> if (isRecent(fetchedAt)) return AppResult.Success(cached) }
         return remote.searchSongs(trimmed, offset, page.limit).map { dtos ->
             val songs = dtos.map { it.toDomain() }
             writeCache(songs)
             val reachedEnd = songs.size < page.limit || offset + songs.size >= MAX_SEARCH_RESULTS
-            Page(songs, nextCursor = if (reachedEnd) null else (offset + songs.size).toString())
+            Page(songs, nextCursor = if (reachedEnd) null else (offset + songs.size).toString()).also {
+                if (searches.size >= SEARCH_CACHE_MAX) searches.clear()
+                searches[key] = clock.millis() to it
+            }
         }
     }
 
-    override suspend fun getPreviewUrl(songId: String): AppResult<String> = remote.getPreviewUrl(songId)
+    private data class SearchKey(val query: String, val offset: Int, val limit: Int)
+
+    /** Recent searches, so typing back to the same words does not use up the provider's rate limit. */
+    private val searches = ConcurrentHashMap<SearchKey, Pair<Long, Page<Song>>>()
+
+    /**
+     * Preview addresses by song id. Kept in memory only and for a short time: the audio itself is
+     * always streamed and never saved. Songs from chats and playlists would otherwise cost one
+     * provider request per play.
+     */
+    private val previewUrls = ConcurrentHashMap<String, Pair<Long, String>>()
+
+    override suspend fun getPreviewUrl(songId: String): AppResult<String> {
+        previewUrls[songId]?.let { (fetchedAt, url) -> if (isRecent(fetchedAt)) return AppResult.Success(url) }
+        return remote.getPreviewUrl(songId).map { url -> url.also { rememberPreviewUrl(songId, it) } }
+    }
+
+    private fun rememberPreviewUrl(songId: String, url: String) {
+        if (previewUrls.size >= PREVIEW_CACHE_MAX) previewUrls.clear()
+        previewUrls[songId] = clock.millis() to url
+    }
+
+    private fun isRecent(fetchedAt: Long): Boolean = clock.millis() - fetchedAt < CHART_TTL.toMillis()
 
     /** Last chart and when it was fetched. Home and Discover share it, and it keeps under the provider's rate limit. */
     @Volatile private var chart: Pair<Long, List<Song>>? = null
@@ -100,9 +127,13 @@ internal class MusicRepositoryImpl @Inject constructor(
                 writeCache(songs)
                 if (songs.isNotEmpty()) chart = clock.millis() to songs
                 songs
-            }
+            }.orOlder(chart?.second?.take(limit))
         }
     }
+
+    /** An older chart is better than an error, for example when the provider's rate limit is reached. */
+    private fun AppResult<List<Song>>.orOlder(older: List<Song>?): AppResult<List<Song>> =
+        if (this is AppResult.Failure && !older.isNullOrEmpty()) AppResult.Success(older) else this
 
     private fun freshChart(limit: Int): List<Song>? = chart?.let { (fetchedAt, songs) ->
         if (clock.millis() - fetchedAt < CHART_TTL.toMillis() && songs.size >= limit) songs.take(limit) else null
@@ -123,7 +154,7 @@ internal class MusicRepositoryImpl @Inject constructor(
             writeCache(songs)
             if (songs.isNotEmpty()) genreCharts[genreId] = clock.millis() to songs
             songs.take(limit)
-        }
+        }.orOlder(genreCharts[genreId]?.second?.take(limit))
     }
 
     // ---- similar songs ---------------------------------------------------------------------------
@@ -298,7 +329,18 @@ internal class MusicRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getArtist(artistId: String): AppResult<ArtistDetail> =
+    private val artistPages = ConcurrentHashMap<String, Pair<Long, ArtistDetail>>()
+
+    override suspend fun getArtist(artistId: String): AppResult<ArtistDetail> {
+        artistPages[artistId]?.let { (fetchedAt, page) -> if (isRecent(fetchedAt)) return AppResult.Success(page) }
+        return fetchArtist(artistId).map { page ->
+            if (artistPages.size >= ARTIST_CACHE_MAX) artistPages.clear()
+            artistPages[artistId] = clock.millis() to page
+            page
+        }
+    }
+
+    private suspend fun fetchArtist(artistId: String): AppResult<ArtistDetail> =
         remote.getArtistWithSongs(artistId, ARTIST_SONG_LIMIT).map { (info, dtos) ->
             val songs = dtos.map { it.toDomain() }
             writeCache(songs)
@@ -328,6 +370,7 @@ internal class MusicRepositoryImpl @Inject constructor(
 
     private suspend fun writeCache(songs: List<Song>) {
         if (songs.isEmpty()) return
+        songs.forEach { song -> song.previewUrl?.let { rememberPreviewUrl(song.id, it) } }
         try {
             val now = clock.millis()
             songDao.upsert(songs.map { it.toEntity(cachedAtEpochMs = now) })
@@ -356,6 +399,9 @@ internal class MusicRepositoryImpl @Inject constructor(
         private const val ARTIST_SIMILAR_FETCH = 12
         const val SIMILAR_MAX = 25
         private const val SIMILAR_CACHE_MAX = 60
+        private const val SEARCH_CACHE_MAX = 60
+        private const val ARTIST_CACHE_MAX = 30
+        private const val PREVIEW_CACHE_MAX = 1_000
         private const val MAX_FALLBACK_GENRES = 3
     }
 }

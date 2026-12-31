@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +69,7 @@ import com.yourcompany.musicsocial.core.designsystem.component.UserAvatar
 import com.yourcompany.musicsocial.core.designsystem.icon.AppIcons
 import com.yourcompany.musicsocial.core.designsystem.theme.ButterTheme
 import com.yourcompany.musicsocial.core.designsystem.theme.Spacing
+import com.yourcompany.musicsocial.core.domain.link.appleMusicUrl
 import com.yourcompany.musicsocial.core.domain.model.DeliveryStatus
 import com.yourcompany.musicsocial.core.domain.model.MessageContent
 import com.yourcompany.musicsocial.core.domain.model.MessageReaction
@@ -96,6 +98,7 @@ internal fun ConversationRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activeSong by viewModel.activeSong.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
     LaunchedEffect(state.hasLeft) { if (state.hasLeft) onBack() }
     if (state.isMembersOpen) {
         MembersSheet(
@@ -171,6 +174,7 @@ internal fun ConversationRoute(
             onDiscard = viewModel::onDiscard,
             onRetryLoad = viewModel::onRetryLoad,
             onPlaySong = viewModel::onPlaySong,
+            onOpenUrl = uriHandler::openUri,
             onLoadOlder = viewModel::onLoadOlder,
             onReact = viewModel::onReact,
         ),
@@ -190,6 +194,7 @@ internal data class ConversationActions(
     val onDiscard: (String) -> Unit = {},
     val onRetryLoad: () -> Unit = {},
     val onPlaySong: (String) -> Unit = {},
+    val onOpenUrl: (String) -> Unit = {},
     val onLoadOlder: () -> Unit = {},
     val onReact: (messageId: String, emoji: String) -> Unit = { _, _ -> },
 )
@@ -282,6 +287,7 @@ private fun Thread(state: ConversationUiState, actions: ConversationActions, act
                             isPlaying = shared.song.id == activeSongId && isActiveSongPlaying,
                             showSeen = message.id == newestMineReadId,
                             onPlay = { actions.onPlaySong(shared.song.id) },
+                            onOpenUrl = actions.onOpenUrl,
                             onLongPress = openPicker,
                         )
                     } else {
@@ -535,7 +541,15 @@ private fun MembersSheet(
 
 /** A shared song: artwork, title and artist, a play button, and the optional comment under it. */
 @Composable
-private fun SongBubble(message: ThreadMessage, shared: MessageContent.SharedSong, isPlaying: Boolean, showSeen: Boolean, onPlay: () -> Unit, onLongPress: (() -> Unit)?) {
+private fun SongBubble(
+    message: ThreadMessage,
+    shared: MessageContent.SharedSong,
+    isPlaying: Boolean,
+    showSeen: Boolean,
+    onPlay: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onLongPress: (() -> Unit)?,
+) {
     val mine = message.isMine
     val song = shared.song
     val playLabel = stringResource(if (isPlaying) R.string.chat_pause_song else R.string.chat_play_song, song.title)
@@ -584,6 +598,19 @@ private fun SongBubble(message: ThreadMessage, shared: MessageContent.SharedSong
             shared.comment?.let {
                 Spacer(Modifier.height(Spacing.xs))
                 Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = Spacing.xs))
+            }
+            // Apple's terms: the credit and a link to the song in Apple Music next to every preview.
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                stringResource(R.string.chat_preview_credit),
+                style = MaterialTheme.typography.labelSmall,
+                color = ButterTheme.colors.textSecondary,
+                modifier = Modifier.padding(horizontal = Spacing.xs),
+            )
+            song.appleMusicUrl?.let { url ->
+                androidx.compose.material3.TextButton(onClick = { onOpenUrl(url) }) {
+                    Text(stringResource(R.string.chat_open_apple_music))
+                }
             }
         }
         Text(
