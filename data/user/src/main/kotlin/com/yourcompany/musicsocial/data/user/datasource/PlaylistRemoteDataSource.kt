@@ -1,5 +1,10 @@
 package com.yourcompany.musicsocial.data.user.datasource
 
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.yourcompany.musicsocial.core.common.logging.AppLogger
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import com.yourcompany.musicsocial.core.domain.result.map
@@ -24,6 +29,11 @@ internal interface PlaylistRemoteDataSource {
     suspend fun getSongs(playlistId: String): AppResult<List<PlaylistSongDto>>
 
     suspend fun insertPlaylist(title: String, isPublic: Boolean): AppResult<PlaylistDto>
+
+    /** Null when the playlist is not the caller's. */
+    suspend fun updatePlaylist(playlistId: String, title: String, isPublic: Boolean): AppResult<PlaylistDto?>
+
+    suspend fun reorderSongs(playlistId: String, songIds: List<String>): AppResult<Unit>
 
     suspend fun deletePlaylist(playlistId: String): AppResult<Unit>
 
@@ -80,7 +90,7 @@ internal class SupabasePlaylistRemoteDataSource @Inject constructor(
         supabase.call(logger, "playlists.songs") { client ->
             client.from(SONGS).select(SONG_COLUMNS) {
                 filter { eq("playlist_id", playlistId) }
-                order("added_at", Order.ASCENDING)
+                order("position", Order.ASCENDING)
                 limit(MAX_SONGS)
             }.decodeList<PlaylistSongDto>()
         }
@@ -91,6 +101,31 @@ internal class SupabasePlaylistRemoteDataSource @Inject constructor(
                 select(PLAYLIST_COLUMNS)
             }.decodeSingle<PlaylistDto>()
         }
+
+    override suspend fun updatePlaylist(playlistId: String, title: String, isPublic: Boolean): AppResult<PlaylistDto?> =
+        supabase.call(logger, "playlists.update") { client ->
+            val me = client.requireUserId()
+            val change = buildJsonObject {
+                put("title", title)
+                put("is_public", isPublic)
+            }
+            client.from(PLAYLISTS).update(change) {
+                select(PLAYLIST_COLUMNS)
+                filter {
+                    eq("id", playlistId)
+                    eq("owner_id", me)
+                }
+            }.decodeList<PlaylistDto>().firstOrNull()
+        }
+
+    override suspend fun reorderSongs(playlistId: String, songIds: List<String>): AppResult<Unit> =
+        supabase.call(logger, "playlists.reorder") { client ->
+            val params = buildJsonObject {
+                put("target", playlistId)
+                put("song_ids", JsonArray(songIds.map { JsonPrimitive(it) }))
+            }
+            client.postgrest.rpc("reorder_playlist", params)
+        }.map { }
 
     override suspend fun deletePlaylist(playlistId: String): AppResult<Unit> =
         supabase.call(logger, "playlists.delete") { client ->

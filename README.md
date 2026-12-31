@@ -32,7 +32,7 @@ iTunes; songs open in Apple Music.
 - **Music:** Apple Music's India charts, Bollywood chart, artist pages and song search (iTunes Search API). 30-second
   previews with a full player, mini player, queue, shuffle and repeat. Playback continues in the background with
   lock-screen and notification controls.
-- **Library:** like and save songs, and create playlists. Approved followers can see them.
+- **Library:** like and save songs, and create, rename and reorder playlists. Approved followers can see them.
 - **People:** search, profiles, follow requests that need approval, followers/following lists, profile photos.
 - **Chat:** real-time one-to-one and group chats. Share a song into a chat and play it from there. React to
   messages with an emoji.

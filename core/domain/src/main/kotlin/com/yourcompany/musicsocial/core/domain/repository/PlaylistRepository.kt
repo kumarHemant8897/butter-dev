@@ -21,6 +21,12 @@ interface PlaylistRepository {
     /** [title] is trimmed; 1 to 100 characters. */
     suspend fun createPlaylist(title: String, isPublic: Boolean): AppResult<Playlist>
 
+    /** Owner only. [title] as in [createPlaylist]. */
+    suspend fun updatePlaylist(playlistId: String, title: String, isPublic: Boolean): AppResult<Playlist>
+
+    /** Owner only. Songs that are not in [songIds] keep their order after the others. */
+    suspend fun reorderSongs(playlistId: String, songIds: List<String>): AppResult<Unit>
+
     suspend fun deletePlaylist(playlistId: String): AppResult<Unit>
 
     /** Idempotent: adding a song already in the playlist succeeds. */

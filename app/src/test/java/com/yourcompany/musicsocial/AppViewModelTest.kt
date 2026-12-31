@@ -1,5 +1,9 @@
 package com.yourcompany.musicsocial
 
+import com.yourcompany.musicsocial.core.testing.fake.FakeChatRepository
+import com.yourcompany.musicsocial.core.testing.fake.FakeMessageOutbox
+import com.yourcompany.musicsocial.core.testing.fake.FakeNetworkMonitor
+import com.yourcompany.musicsocial.core.testing.fake.FakeWelcomeState
 import app.cash.turbine.test
 import com.yourcompany.musicsocial.core.domain.model.AuthState
 import com.yourcompany.musicsocial.core.domain.model.LibraryKind
@@ -30,7 +34,11 @@ class AppViewModelTest {
     private val library = FakeLibraryRepository(meId = "me")
     private val daily = FakeDailySongRepository()
     private val playback = FakePlaybackController()
-    private val viewModel by lazy { AppViewModel(auth, users, library, daily, playback) }
+    private val chats = FakeChatRepository(meId = "me")
+    private val outbox = FakeMessageOutbox(chats)
+    private val welcome = FakeWelcomeState()
+    private val network = FakeNetworkMonitor()
+    private val viewModel by lazy { AppViewModel(auth, users, library, daily, playback, outbox, welcome, network) }
     private val song = Song("itunes:1", "Song", emptyList(), null, null, 0, null, null, null)
 
     @Test
@@ -47,6 +55,45 @@ class AppViewModelTest {
         assertTrue(playback.recentlyPlayed.value.isEmpty())
         assertTrue(library.mySongIds.value.values.all { it.isEmpty() })
         assertNull(daily.myPickId.value)
+    }
+
+    @Test
+    fun `a waiting message goes out when the connection returns`() = runTest {
+        network.setOnline(false)
+        chats.failWith = AppError.Network.Unavailable
+        viewModel
+        outbox.send("c1", "hello", "client-1")
+        assertTrue(chats.sent.isEmpty())
+
+        chats.failWith = null
+        network.setOnline(true)
+
+        assertEquals(1, chats.sent.size)
+        assertTrue(outbox.rows.value.isEmpty())
+    }
+
+    @Test
+    fun `unsent messages do not stay on the phone after signing out`() = runTest {
+        chats.failWith = AppError.Network.Unavailable
+        viewModel
+        outbox.send("c1", "private", "client-1")
+
+        auth.emit(AuthState.SignedOut)
+
+        assertTrue(outbox.rows.value.isEmpty())
+    }
+
+    @Test
+    fun `a new account sees the welcome screen once, and can go straight to finding friends`() = runTest {
+        welcome.setPending(true)
+        viewModel.gate.test {
+            assertEquals(AppGate.WELCOME, expectMostRecentItem())
+            viewModel.onWelcomeDone(findFriends = true)
+            assertEquals(AppGate.MAIN, expectMostRecentItem())
+        }
+        assertTrue(viewModel.openPeopleSearch.value)
+        viewModel.onPeopleSearchOpened()
+        assertEquals(false, viewModel.openPeopleSearch.value)
     }
 
     @Test

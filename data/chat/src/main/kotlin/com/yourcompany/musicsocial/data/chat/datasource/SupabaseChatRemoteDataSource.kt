@@ -213,6 +213,30 @@ internal class SupabaseChatRemoteDataSource @Inject constructor(
             }
         }.map { }
 
+    override suspend fun getGroup(conversationId: String): AppResult<GroupDto?> =
+        supabase.call(logger, "chat.group") { client ->
+            client.from(CONVERSATIONS).select(Columns.raw("title,members:conversation_members(user_id,role)")) {
+                filter { eq("id", conversationId) }
+            }.decodeSingleOrNull<GroupDto>()
+        }
+
+    override suspend fun addMembers(conversationId: String, memberIds: List<String>): AppResult<Int> =
+        supabase.call(logger, "chat.addMembers") { client ->
+            val params = buildJsonObject {
+                put("target", conversationId)
+                put("member_ids", JsonArray(memberIds.map { JsonPrimitive(it) }))
+            }
+            client.postgrest.rpc("add_group_members", params).decodeAs<Int>()
+        }
+
+    override suspend fun renameGroup(conversationId: String, title: String): AppResult<Boolean> =
+        supabase.call(logger, "chat.renameGroup") { client ->
+            client.from(CONVERSATIONS).update(buildJsonObject { put("title", title) }) {
+                select(Columns.list("title"))
+                filter { eq("id", conversationId) }
+            }.decodeList<GroupDto>().isNotEmpty()
+        }
+
     @Serializable
     private data class ReadCursorRow(
         @SerialName("user_id") val userId: String,
@@ -229,6 +253,7 @@ internal class SupabaseChatRemoteDataSource @Inject constructor(
     private companion object {
         const val REACTIONS = "message_reactions"
         const val MESSAGES = "messages"
+        const val CONVERSATIONS = "conversations"
         const val MEMBERS = "conversation_members"
         val MESSAGE_COLUMNS = Columns.raw(
             "id,conversation_id,sender_id,client_id,kind,body,created_at,edited_at,deleted_at," +

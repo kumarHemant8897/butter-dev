@@ -1,5 +1,7 @@
 package com.yourcompany.musicsocial.feature.chat.navigation
 
+import com.yourcompany.musicsocial.core.navigation.AddMembersRoute
+import androidx.navigation.toRoute
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -39,11 +41,15 @@ fun NavGraphBuilder.chatsSection(navController: NavController, contentPadding: P
 
 /** A conversation, opened from the chat list or from a profile's Message button. */
 fun NavGraphBuilder.chatDestinations(navController: NavController, contentPadding: PaddingValues, onOpenProfile: (String) -> Unit) {
-    composable<ConversationRoute> {
+    composable<ConversationRoute> { entry ->
         ConversationRouteScreen(
             contentPadding = contentPadding,
             onBack = { navController.popBackStack() },
             onOpenProfile = onOpenProfile,
+            onAddMembers = { navController.navigate(AddMembersRoute(entry.toRoute<ConversationRoute>().conversationId)) },
         )
+    }
+    composable<AddMembersRoute> {
+        NewGroupRouteScreen(contentPadding = contentPadding, onBack = { navController.popBackStack() })
     }
 }

@@ -82,6 +82,9 @@ object SongListKind {
 /** Pick people you are connected with and name a group chat. */
 @Serializable data object NewGroupRoute
 
+/** Pick more people for the group [conversationId]. */
+@Serializable data class AddMembersRoute(val conversationId: String)
+
 /** Followers or following of [userId]. [kind] is [FollowListKind]; [title] is the person's name. */
 @Serializable data class FollowListRoute(val userId: String, val kind: String, val title: String)
 

@@ -1,5 +1,9 @@
 package com.yourcompany.musicsocial.feature.chat.presentation.viewmodel
 
+import com.yourcompany.musicsocial.core.domain.model.GroupInfo
+import com.yourcompany.musicsocial.core.domain.model.UnsentMessage
+import com.yourcompany.musicsocial.core.testing.fake.FakeMessageOutbox
+import org.junit.Assert.assertNull
 import androidx.lifecycle.SavedStateHandle
 import com.yourcompany.musicsocial.core.domain.model.AuthState
 import com.yourcompany.musicsocial.core.domain.model.DeliveryStatus
@@ -28,6 +32,7 @@ class ConversationViewModelTest {
 
     private val clock = Clock.fixed(Instant.parse("2026-11-11T10:05:00Z"), ZoneOffset.UTC)
     private val chats = FakeChatRepository(meId = "me")
+    private val outbox = FakeMessageOutbox(chats)
 
     private fun message(id: String, sender: String, body: String, at: String) =
         Message(id, "c1", sender, MessageContent.Text(body), Instant.parse(at), null, DeliveryStatus.SENT)
@@ -42,7 +47,8 @@ class ConversationViewModelTest {
         ),
         FakeAuthRepository(AuthState.SignedIn("me", null)),
         chats,
-        SendTextMessageUseCase(chats),
+        SendTextMessageUseCase(outbox),
+        outbox,
         playback,
         clock,
     )
@@ -182,7 +188,7 @@ class ConversationViewModelTest {
         chats.failWith = null
         viewModel.refresh()
 
-        assertEquals(DeliveryStatus.FAILED, viewModel.uiState.value.messages.first().status)
+        assertEquals(DeliveryStatus.QUEUED, viewModel.uiState.value.messages.first().status)
     }
 
     @Test
@@ -213,15 +219,43 @@ class ConversationViewModelTest {
     }
 
     @Test
-    fun `a failed send stays as a failed bubble and retry sends it`() {
+    fun `without a connection a message waits and goes out by itself later`() = runTest {
         val viewModel = viewModel()
         chats.failWith = AppError.Network.Unavailable
 
         viewModel.onDraftChange("hello")
         viewModel.onSend()
+        assertEquals(DeliveryStatus.QUEUED, viewModel.uiState.value.messages.single().status)
+        assertNull(viewModel.uiState.value.sendError)
+
+        chats.failWith = null
+        outbox.flush()
+
+        assertEquals(DeliveryStatus.SENT, viewModel.uiState.value.messages.single().status)
+        assertEquals(1, chats.sent.size)
+    }
+
+    @Test
+    fun `a waiting message is still there after the chat was closed`() {
+        chats.failWith = AppError.Network.Unavailable
+        viewModel().apply { onDraftChange("hello"); onSend() }
+
+        val bubble = viewModel().uiState.value.messages.single()
+
+        assertEquals(MessageContent.Text("hello"), bubble.content)
+        assertEquals(DeliveryStatus.QUEUED, bubble.status)
+    }
+
+    @Test
+    fun `a refused message says so and a tap sends it again`() {
+        val viewModel = viewModel()
+        chats.failWith = AppError.Auth.Forbidden
+
+        viewModel.onDraftChange("hello")
+        viewModel.onSend()
         val failed = viewModel.uiState.value.messages.single()
         assertEquals(DeliveryStatus.FAILED, failed.status)
-        assertEquals(AppError.Network.Unavailable, viewModel.uiState.value.sendError)
+        assertEquals(AppError.Auth.Forbidden, viewModel.uiState.value.sendError)
 
         chats.failWith = null
         viewModel.onRetrySend(failed.id)
@@ -229,6 +263,40 @@ class ConversationViewModelTest {
         val after = viewModel.uiState.value.messages.single()
         assertEquals(DeliveryStatus.SENT, after.status)
         assertEquals(1, chats.sent.size)
+        assertNull(viewModel.uiState.value.sendError)
+    }
+
+    @Test
+    fun `sending too fast keeps the message and says why`() {
+        val viewModel = viewModel()
+        chats.failWith = AppError.RateLimited
+
+        viewModel.onDraftChange("hello")
+        viewModel.onSend()
+
+        assertEquals(DeliveryStatus.QUEUED, viewModel.uiState.value.messages.single().status)
+        assertEquals(AppError.RateLimited, viewModel.uiState.value.sendError)
+    }
+
+    @Test
+    fun `an unsent message can be deleted, and a late report does not bring it back`() {
+        val viewModel = viewModel()
+        chats.failWith = AppError.Network.Unavailable
+        viewModel.onDraftChange("oops")
+        viewModel.onSend()
+        val stale = outbox.rows.value
+
+        viewModel.onDiscard(viewModel.uiState.value.messages.single().id)
+        assertTrue(outbox.rows.value.isEmpty())
+        outbox.rows.value = stale
+
+        assertTrue(viewModel.uiState.value.messages.isEmpty())
+    }
+
+    @Test
+    fun `unsent messages of another chat are not shown`() {
+        outbox.rows.value = listOf(UnsentMessage("x", "c2", "for someone else", clock.instant(), isRefused = false))
+        assertTrue(viewModel().uiState.value.messages.isEmpty())
     }
 
     @Test
@@ -249,6 +317,7 @@ class GroupChatTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val chats = FakeChatRepository(meId = "me")
+    private val outbox = FakeMessageOutbox(chats)
     private val users = com.yourcompany.musicsocial.core.testing.fake.FakeUserRepository(meId = "me")
     private val auth = FakeAuthRepository(AuthState.SignedIn("me", null))
     private fun person(id: String, name: String) = com.yourcompany.musicsocial.core.domain.model.UserProfile(id, id, name, null, null, 0, 0)
@@ -257,7 +326,7 @@ class GroupChatTest {
     fun `new group lists the people I am connected with once each and creates the group`() {
         users.followerLists["me"] = listOf(person("b", "Ben"), person("c", "Cara"))
         users.followingLists["me"] = listOf(person("b", "Ben"), person("a", "Asha"))
-        val viewModel = NewGroupViewModel(auth, users, chats)
+        val viewModel = NewGroupViewModel(SavedStateHandle(), auth, users, chats)
         assertEquals(listOf("Asha", "Ben", "Cara"), viewModel.uiState.value.people.map { it.displayName })
 
         viewModel.onTitleChange("  Weekend ")
@@ -291,7 +360,8 @@ class GroupChatTest {
             ),
             auth,
             chats,
-            SendTextMessageUseCase(chats),
+            SendTextMessageUseCase(outbox),
+            outbox,
             com.yourcompany.musicsocial.core.testing.fake.FakePlaybackController(),
             Clock.fixed(Instant.parse("2026-11-11T10:05:00Z"), ZoneOffset.UTC),
         )
@@ -306,5 +376,76 @@ class GroupChatTest {
         viewModel.onConfirmLeave()
         assertEquals(listOf("g1"), chats.left)
         assertTrue(viewModel.uiState.value.hasLeft)
+    }
+
+    private fun groupChat() = ConversationViewModel(
+        SavedStateHandle(
+            mapOf(
+                ConversationViewModel.ARG_CONVERSATION_ID to "g1",
+                ConversationViewModel.ARG_TITLE to "Weekend",
+                ConversationViewModel.ARG_IS_GROUP to true,
+            ),
+        ),
+        auth,
+        chats,
+        SendTextMessageUseCase(outbox),
+        outbox,
+        com.yourcompany.musicsocial.core.testing.fake.FakePlaybackController(),
+        Clock.fixed(Instant.parse("2026-11-11T10:05:00Z"), ZoneOffset.UTC),
+    )
+
+    @Test
+    fun `the owner renames the group`() {
+        chats.groups["g1"] = GroupInfo("Weekend", isOwner = true)
+        val viewModel = groupChat()
+
+        viewModel.onRequestRename()
+        viewModel.onRenameChange("x".repeat(81))
+        assertFalse(viewModel.uiState.value.canSaveName)
+        viewModel.onRenameChange("  Goa trip ")
+        viewModel.onConfirmRename()
+
+        assertEquals("Goa trip", viewModel.uiState.value.title)
+        assertEquals("Goa trip", chats.groups["g1"]!!.title)
+        assertNull(viewModel.uiState.value.renameDraft)
+    }
+
+    @Test
+    fun `a member sees the current name but cannot rename`() {
+        chats.groups["g1"] = GroupInfo("Goa trip", isOwner = false)
+        val viewModel = groupChat()
+
+        viewModel.onRequestRename()
+
+        assertEquals("Goa trip", viewModel.uiState.value.title)
+        assertNull(viewModel.uiState.value.renameDraft)
+    }
+
+    @Test
+    fun `adding people offers only those who are not in the group yet`() {
+        users.followerLists["me"] = listOf(person("b", "Ben"), person("c", "Cara"))
+        chats.members["g1"] = listOf("me", "b").map { com.yourcompany.musicsocial.core.domain.model.UserSummary(it, it, it, null) }
+        val viewModel = NewGroupViewModel(SavedStateHandle(mapOf(NewGroupViewModel.ARG_CONVERSATION_ID to "g1")), auth, users, chats)
+        assertEquals(listOf("c"), viewModel.uiState.value.people.map { it.id })
+        assertFalse(viewModel.uiState.value.canCreate)
+
+        viewModel.onToggle("c")
+        viewModel.onCreate()
+
+        assertEquals(listOf("g1" to listOf("c")), chats.addedMembers)
+        assertTrue(viewModel.uiState.value.hasAdded)
+        assertTrue(chats.createdGroups.isEmpty())
+    }
+
+    @Test
+    fun `a group cannot grow past 50 people`() {
+        users.followerLists["me"] = listOf(person("x", "Xena"), person("y", "Yash"))
+        chats.members["g1"] = (1..49).map { com.yourcompany.musicsocial.core.domain.model.UserSummary("m$it", "m$it", "M$it", null) }
+        val viewModel = NewGroupViewModel(SavedStateHandle(mapOf(NewGroupViewModel.ARG_CONVERSATION_ID to "g1")), auth, users, chats)
+
+        viewModel.onToggle("x")
+        assertTrue(viewModel.uiState.value.canCreate)
+        viewModel.onToggle("y")
+        assertFalse(viewModel.uiState.value.canCreate)
     }
 }

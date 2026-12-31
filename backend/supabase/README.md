@@ -4,10 +4,11 @@ Schema, security rules and local-dev config for Butter. Nothing here contains se
 
 ## Contents
 
-- `migrations/` – ordered SQL: foundation, profiles+follows, catalogue, playlists+likes, chat (with RLS and Realtime publication), hardening (advisor fixes: locks trigger functions away from the API, adds foreign-key indexes), then follow requests and library, playlists v2, song messages, safety and groups, private block check, mood mixes, and (13) reactions, songs of the day and taste match. App v0.3.0 needs migration 13. Migration 14 adds account deletion; app v0.3.1 needs it for "Delete account". Migration 15 adds story views; app v0.3.2 needs it to show stories.
+- `migrations/` – ordered SQL: foundation, profiles+follows, catalogue, playlists+likes, chat (with RLS and Realtime publication), hardening (advisor fixes: locks trigger functions away from the API, adds foreign-key indexes), then follow requests and library, playlists v2, song messages, safety and groups, private block check, mood mixes, and (13) reactions, songs of the day and taste match. App v0.3.0 needs migration 13. Migration 14 adds account deletion; app v0.3.1 needs it for "Delete account". Migration 15 adds story views; app v0.3.2 needs it to show stories. Migration 16 adds group changes, playlist order and a message limit; app v0.3.4 needs it, or playlists fail to load.
 - `seed.sql` – a few catalogue rows for local development (no users or messages)
 - `config.toml` – settings for the local stack
 - `tests/rls_smoke_test.sql` – behavioural checks of triggers, constraints and RLS (raises on failure)
+- `tests/*_test.sql` – the same kind of checks per feature; run each inside `begin; … rollback;` so it leaves nothing behind
 - `tests/supabase_shim.sql` – minimal `auth` schema stand-in so migrations can be checked on plain PostgreSQL
 
 ## Option A: hosted project (recommended for real use)
@@ -48,6 +49,6 @@ on a real Supabase project (Auth, Realtime and Storage behave there, not in the 
 ## Before launch checklist
 
 - Run Supabase's security/performance advisors in the dashboard.
-- Add rate limiting for message sending and sign-up.
+- Review the sign-up rate limits (messages are limited by migration 16).
 - Decide Storage buckets and policies (avatars, playlist covers).
 - Set up backups/point-in-time recovery on the production project.

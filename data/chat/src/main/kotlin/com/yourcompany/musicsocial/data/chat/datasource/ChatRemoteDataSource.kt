@@ -50,7 +50,22 @@ interface ChatRemoteDataSource {
     suspend fun getMembers(conversationId: String): AppResult<List<MemberDto>>
 
     suspend fun leave(conversationId: String): AppResult<Unit>
+
+    /** Null when the caller is not in the conversation. */
+    suspend fun getGroup(conversationId: String): AppResult<GroupDto?>
+
+    /** `add_group_members`; returns how many people joined. */
+    suspend fun addMembers(conversationId: String, memberIds: List<String>): AppResult<Int>
+
+    /** False when the caller may not rename the group (the row rules skip it without an error). */
+    suspend fun renameGroup(conversationId: String, title: String): AppResult<Boolean>
 }
+
+@Serializable
+data class GroupDto(val title: String? = null, val members: List<GroupRoleDto> = emptyList())
+
+@Serializable
+data class GroupRoleDto(@SerialName("user_id") val userId: String, val role: String)
 
 /** A conversation member with their profile embedded. */
 @Serializable

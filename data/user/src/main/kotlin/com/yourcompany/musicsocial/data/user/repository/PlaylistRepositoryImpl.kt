@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.data.user.repository
 
+import com.yourcompany.musicsocial.core.domain.result.flatMap
 import com.yourcompany.musicsocial.core.domain.model.Playlist
 import com.yourcompany.musicsocial.core.domain.model.PlaylistDetail
 import com.yourcompany.musicsocial.core.domain.model.Song
@@ -38,9 +39,25 @@ internal class PlaylistRepositoryImpl @Inject constructor(
 
     override suspend fun createPlaylist(title: String, isPublic: Boolean): AppResult<Playlist> {
         val trimmed = title.trim()
-        if (trimmed.isEmpty()) return AppResult.Failure(AppError.Validation(FIELD_TITLE, RULE_BLANK))
-        if (trimmed.length > PlaylistRepository.TITLE_MAX_LENGTH) return AppResult.Failure(AppError.Validation(FIELD_TITLE, RULE_TOO_LONG))
+        titleError(trimmed)?.let { return AppResult.Failure(it) }
         return remote.insertPlaylist(trimmed, isPublic).map { it.toDomain() }
+    }
+
+    override suspend fun updatePlaylist(playlistId: String, title: String, isPublic: Boolean): AppResult<Playlist> {
+        val trimmed = title.trim()
+        titleError(trimmed)?.let { return AppResult.Failure(it) }
+        return remote.updatePlaylist(playlistId, trimmed, isPublic).flatMap { row ->
+            if (row == null) AppResult.Failure(AppError.NotFound) else AppResult.Success(row.toDomain())
+        }
+    }
+
+    override suspend fun reorderSongs(playlistId: String, songIds: List<String>): AppResult<Unit> =
+        remote.reorderSongs(playlistId, songIds)
+
+    private fun titleError(title: String): AppError? = when {
+        title.isEmpty() -> AppError.Validation(FIELD_TITLE, RULE_BLANK)
+        title.length > PlaylistRepository.TITLE_MAX_LENGTH -> AppError.Validation(FIELD_TITLE, RULE_TOO_LONG)
+        else -> null
     }
 
     override suspend fun deletePlaylist(playlistId: String): AppResult<Unit> = remote.deletePlaylist(playlistId)

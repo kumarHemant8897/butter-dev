@@ -1,25 +1,24 @@
 package com.yourcompany.musicsocial.core.domain.usecase
 
 import com.yourcompany.musicsocial.core.domain.model.Message
-import com.yourcompany.musicsocial.core.domain.model.OutgoingMessage
-import com.yourcompany.musicsocial.core.domain.repository.ChatRepository
+import com.yourcompany.musicsocial.core.domain.repository.MessageOutbox
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import javax.inject.Inject
 
 /**
- * Validates and sends a text message.
+ * Validates a text message and sends it through the [MessageOutbox]. Null: the server already had it.
  * The length limit matches the `messages_body_length` CHECK constraint in the database.
  */
 class SendTextMessageUseCase @Inject constructor(
-    private val chatRepository: ChatRepository,
+    private val outbox: MessageOutbox,
 ) {
 
     suspend operator fun invoke(
         conversationId: String,
         rawText: String,
         clientMessageId: String,
-    ): AppResult<Message> {
+    ): AppResult<Message?> {
         val body = rawText.trim()
         if (body.isEmpty()) {
             return AppResult.Failure(AppError.Validation(field = FIELD_BODY, rule = RULE_BLANK))
@@ -27,11 +26,7 @@ class SendTextMessageUseCase @Inject constructor(
         if (body.length > MAX_LENGTH) {
             return AppResult.Failure(AppError.Validation(field = FIELD_BODY, rule = RULE_TOO_LONG))
         }
-        return chatRepository.sendMessage(
-            conversationId = conversationId,
-            message = OutgoingMessage.Text(body),
-            clientMessageId = clientMessageId,
-        )
+        return outbox.send(conversationId, body, clientMessageId)
     }
 
     companion object {

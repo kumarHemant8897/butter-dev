@@ -25,6 +25,7 @@ fun AppError.toErrorCopy(): ErrorCopy = when (this) {
     AppError.Auth.Forbidden -> ErrorCopy(R.string.error_forbidden_title, R.string.error_forbidden_message, false)
     AppError.Auth.NotSignedIn -> ErrorCopy(R.string.error_auth_title, R.string.error_not_signed_in, false)
     is AppError.Server -> ErrorCopy(R.string.error_server_title, R.string.error_server_message, true)
+    AppError.RateLimited -> ErrorCopy(R.string.error_rate_title, R.string.error_rate_message, true)
     AppError.NotFound -> ErrorCopy(R.string.error_not_found_title, R.string.error_not_found_message, false)
     AppError.Conflict -> ErrorCopy(R.string.error_conflict_title, R.string.error_conflict_message, false)
     is AppError.Validation -> ErrorCopy(R.string.error_validation_title, R.string.error_validation_message, false)

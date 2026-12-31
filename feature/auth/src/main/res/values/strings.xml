@@ -45,4 +45,14 @@
     <string name="auth_new_password">New password</string>
     <string name="auth_save_password">Save password</string>
     <string name="auth_keep_password">Keep my old password</string>
+    <string name="welcome_eyebrow">Welcome to Butter</string>
+    <string name="welcome_title">Music is better together.</string>
+    <string name="welcome_listen_title">Find songs you love</string>
+    <string name="welcome_listen">Play 30-second previews of the charts in India, and open the full song in Apple Music.</string>
+    <string name="welcome_follow_title">Follow your friends</string>
+    <string name="welcome_follow">Everyone approves their own followers. Only they see your liked songs and playlists.</string>
+    <string name="welcome_share_title">Share a song</string>
+    <string name="welcome_share">Send it in a chat, or make it your song of the day for 24 hours.</string>
+    <string name="welcome_find_friends">Find friends</string>
+    <string name="welcome_explore">Look around first</string>
 </resources>

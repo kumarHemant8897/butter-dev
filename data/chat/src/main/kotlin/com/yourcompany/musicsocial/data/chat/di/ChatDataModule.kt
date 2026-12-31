@@ -1,5 +1,7 @@
 package com.yourcompany.musicsocial.data.chat.di
 
+import com.yourcompany.musicsocial.core.domain.repository.MessageOutbox
+import com.yourcompany.musicsocial.data.chat.repository.MessageOutboxImpl
 import com.yourcompany.musicsocial.core.domain.repository.ChatRepository
 import com.yourcompany.musicsocial.data.chat.datasource.ChatRemoteDataSource
 import com.yourcompany.musicsocial.data.chat.datasource.SupabaseChatRemoteDataSource
@@ -18,4 +20,7 @@ internal abstract class ChatDataModule {
 
     @Binds
     abstract fun bindChatRepository(impl: ChatRepositoryImpl): ChatRepository
+
+    @Binds
+    abstract fun bindMessageOutbox(impl: MessageOutboxImpl): MessageOutbox
 }

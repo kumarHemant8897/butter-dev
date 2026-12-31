@@ -184,6 +184,58 @@ class SongListViewModel @Inject constructor(
         }
     }
 
+    fun onRequestEdit() = _uiState.update { if (it.isOwner) it.copy(isEditing = true, actionError = null) else it }
+
+    fun onDismissEdit() = _uiState.update { it.copy(isEditing = false) }
+
+    fun onSaveEdit(title: String, isPublic: Boolean) {
+        val playlistId = id ?: return
+        if (_uiState.value.isSavingEdit) return
+        _uiState.update { it.copy(isSavingEdit = true) }
+        viewModelScope.launch {
+            when (val result = playlistRepository.updatePlaylist(playlistId, title, isPublic)) {
+                is AppResult.Success -> _uiState.update {
+                    it.copy(isEditing = false, isSavingEdit = false, title = result.data.title, isPublic = result.data.isPublic)
+                }
+                is AppResult.Failure -> _uiState.update { it.copy(isEditing = false, isSavingEdit = false, actionError = result.error) }
+            }
+        }
+    }
+
+    /** The order the server has while a newer one is being saved; null when nothing is being saved. */
+    private var savedOrder: List<Song>? = null
+
+    /** Moves a song at once and saves the whole order; quick moves in a row share the next save. */
+    fun onMoveSong(from: Int, to: Int) {
+        val playlistId = id ?: return
+        val state = _uiState.value
+        val songs = state.songs
+        if (!state.isOwner || from == to || from !in songs.indices || to !in songs.indices) return
+        val moved = songs.toMutableList().apply { add(to, removeAt(from)) }
+        showOrder(moved)
+        if (savedOrder != null) return
+        savedOrder = songs
+        viewModelScope.launch {
+            do {
+                val order = _uiState.value.songs
+                val result = playlistRepository.reorderSongs(playlistId, order.map { it.id })
+                if (result is AppResult.Failure) {
+                    // Songs removed meanwhile stay removed.
+                    val left = _uiState.value.songs.mapTo(HashSet()) { it.id }
+                    showOrder(savedOrder.orEmpty().filter { it.id in left })
+                    _uiState.update { it.copy(actionError = result.error) }
+                    break
+                }
+                savedOrder = order
+            } while (order != _uiState.value.songs)
+            savedOrder = null
+        }
+    }
+
+    private fun showOrder(songs: List<Song>) = _uiState.update {
+        it.copy(content = SongListContent.Songs(songs), artworkUrl = songs.firstNotNullOfOrNull { s -> s.artworkUrl }, actionError = null)
+    }
+
     fun onRequestDelete() = _uiState.update { if (it.isOwner) it.copy(isConfirmingDelete = true, actionError = null) else it }
 
     fun onDismissDelete() = _uiState.update { it.copy(isConfirmingDelete = false) }

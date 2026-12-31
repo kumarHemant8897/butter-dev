@@ -1,5 +1,11 @@
 package com.yourcompany.musicsocial
 
+import com.yourcompany.musicsocial.core.domain.repository.MessageOutbox
+import com.yourcompany.musicsocial.core.domain.system.NetworkMonitor
+import com.yourcompany.musicsocial.core.domain.system.WelcomeState
+import com.yourcompany.musicsocial.feature.auth.presentation.screen.WelcomeScreen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +47,7 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /** Which top-level experience to show. Derived from [AuthState] so a token refresh never rebuilds the app. */
-enum class AppGate { RESTORING_SESSION, SIGN_IN, NEW_PASSWORD, MAIN }
+enum class AppGate { RESTORING_SESSION, SIGN_IN, NEW_PASSWORD, WELCOME, MAIN }
 
 /** A link that could not be opened; shown as a short message. */
 enum class LinkProblem { RESET_EXPIRED, PERSON_NOT_FOUND, FAILED }
@@ -53,14 +59,25 @@ class AppViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val dailySongRepository: DailySongRepository,
     private val playbackController: PlaybackController,
+    private val outbox: MessageOutbox,
+    private val welcomeState: WelcomeState,
+    networkMonitor: NetworkMonitor,
 ) : ViewModel() {
 
-    val gate: StateFlow<AppGate> = combine(authRepository.authState, authRepository.isRecoveringPassword) { state, recovering ->
+    val gate: StateFlow<AppGate> = combine(
+        authRepository.authState,
+        authRepository.isRecoveringPassword,
+        welcomeState.isPending,
+    ) { state, recovering, welcome ->
             when (state) {
                 AuthState.Initializing -> AppGate.RESTORING_SESSION
                 // Recovering while signed out: the reset link is being checked.
                 AuthState.SignedOut -> if (recovering) AppGate.RESTORING_SESSION else AppGate.SIGN_IN
-                is AuthState.SignedIn -> if (recovering) AppGate.NEW_PASSWORD else AppGate.MAIN
+                is AuthState.SignedIn -> when {
+                    recovering -> AppGate.NEW_PASSWORD
+                    welcome -> AppGate.WELCOME
+                    else -> AppGate.MAIN
+                }
                 // No backend in this build: the main app runs on sample data instead of blocking on sign-in.
                 AuthState.Unavailable -> AppGate.MAIN
             }
@@ -76,7 +93,33 @@ class AppViewModel @Inject constructor(
     private val _linkProblem = MutableStateFlow<LinkProblem?>(null)
     val linkProblem: StateFlow<LinkProblem?> = _linkProblem.asStateFlow()
 
+    private val _openPeopleSearch = MutableStateFlow(false)
+
+    /** "Find friends" on the welcome screen: the main app opens people search once. */
+    val openPeopleSearch: StateFlow<Boolean> = _openPeopleSearch.asStateFlow()
+
+    fun onWelcomeDone(findFriends: Boolean) {
+        _openPeopleSearch.value = findFriends
+        viewModelScope.launch { welcomeState.setPending(false) }
+    }
+
+    fun onPeopleSearchOpened() {
+        _openPeopleSearch.value = false
+    }
+
     init {
+        // Messages that wait go out when the app starts, when the connection returns, and otherwise
+        // every half minute, because "connected" does not always mean that the server can be reached.
+        viewModelScope.launch {
+            combine(authRepository.authState, networkMonitor.isOnline, outbox.hasPending) { auth, online, pending ->
+                Triple((auth as? AuthState.SignedIn)?.userId, online, pending)
+            }.distinctUntilChanged().collectLatest { (userId, _, pending) ->
+                while (userId != null && pending) {
+                    outbox.flush()
+                    delay(SEND_AGAIN_EVERY_MS)
+                }
+            }
+        }
         viewModelScope.launch {
             var lastUserId: String? = null
             // Initializing means "not known yet", never "signed out": treating it as a sign-out would
@@ -88,6 +131,7 @@ class AppViewModel @Inject constructor(
                     playbackController.reset()
                     libraryRepository.clearMine()
                     dailySongRepository.clear()
+                    outbox.clear()
                     _openProfile.value = null
                 }
                 lastUserId = userId
@@ -127,12 +171,17 @@ class AppViewModel @Inject constructor(
     fun onLinkProblemShown() {
         _linkProblem.value = null
     }
+
+    private companion object {
+        const val SEND_AGAIN_EVERY_MS = 30_000L
+    }
 }
 
 @Composable
 fun ButterApp(viewModel: AppViewModel = hiltViewModel()) {
     val gate by viewModel.gate.collectAsStateWithLifecycle()
     val openProfile by viewModel.openProfile.collectAsStateWithLifecycle()
+    val openPeopleSearch by viewModel.openPeopleSearch.collectAsStateWithLifecycle()
     val problem by viewModel.linkProblem.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(problem) {
@@ -157,7 +206,16 @@ fun ButterApp(viewModel: AppViewModel = hiltViewModel()) {
                 AppGate.RESTORING_SESSION -> LoadingView()
                 AppGate.SIGN_IN -> AuthRoute()
                 AppGate.NEW_PASSWORD -> NewPasswordRoute()
-                AppGate.MAIN -> MusicSocialAppShell(openProfileId = openProfile, onProfileOpened = viewModel::onProfileOpened)
+                AppGate.WELCOME -> WelcomeScreen(
+                    onFindFriends = { viewModel.onWelcomeDone(findFriends = true) },
+                    onExplore = { viewModel.onWelcomeDone(findFriends = false) },
+                )
+                AppGate.MAIN -> MusicSocialAppShell(
+                    openProfileId = openProfile,
+                    onProfileOpened = viewModel::onProfileOpened,
+                    openPeopleSearch = openPeopleSearch,
+                    onPeopleSearchOpened = viewModel::onPeopleSearchOpened,
+                )
             }
         }
     }

@@ -49,4 +49,5 @@ The planned name `message_song_shares` became `message_shares` so it also covers
 - Group member management (add/remove, promote) has no RPCs yet.
 - Attachments (Storage buckets and policies) are not designed.
 - `profiles` are readable by every signed-in user; add privacy controls before launch if private accounts are wanted.
-- Rate limiting for message sending is not implemented (consider an Edge Function or a trigger-based limit).
+- Message sending is limited to 30 a minute per person by a trigger (migration 16); the API answers 429. Sign-up is limited only by Supabase Auth's own settings.
+- Group members read messages from the moment they joined (`can_read_message`, migration 16).

@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.core.database.di
 
+import com.yourcompany.musicsocial.core.database.dao.OutboxDao
 import android.content.Context
 import androidx.room.Room
 import com.yourcompany.musicsocial.core.database.MusicSocialDatabase
@@ -19,11 +20,11 @@ internal object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MusicSocialDatabase =
         Room.databaseBuilder(context, MusicSocialDatabase::class.java, MusicSocialDatabase.NAME)
-            // Every table is currently a cache that can be re-fetched. Replace with real migrations
-            // as soon as a table holds data that exists only on the device (e.g. a message outbox).
-            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides
     fun provideSongDao(database: MusicSocialDatabase): SongDao = database.songDao()
+
+    @Provides
+    fun provideOutboxDao(database: MusicSocialDatabase): OutboxDao = database.outboxDao()
 }

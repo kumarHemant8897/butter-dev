@@ -1,6 +1,7 @@
 # Implementation status
 
-Last updated 2 December 2026, for **v0.2.0** (versionCode 2, released 22 November 2026). Phases 1–4 are done; push notifications are not built yet.
+Last updated 31 December 2026. The current release is **v0.3.3**; **v0.3.4** (versionCode 7) is built but not released. Phases 1–4 are done; push notifications are not built yet.
+The table below is from v0.2.0; each later version has its own section.
 Phases 1–3 were first tested against a local Supabase stack (see "Testing on two phones"). Phase 4 and the v0.1.0 build were then verified on a phone
 against the hosted `butter-dev` project over HTTPS (see "Hosted backend and shareable build").
 Only things that were actually done and checked are marked as done.
@@ -128,6 +129,19 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 - Reports by or about a deleted account are deleted with it.
 - `web/privacy/index.html` and `web/delete-account/index.html` are hosted with GitHub Pages from the `gh-pages` branch, which holds only the `web` folder. After changing a page, commit it and run `git push origin "$(git subtree split --prefix=web):refs/heads/gh-pages"`. `INVITE_WEB_URL` and `PRIVACY_POLICY_URL` in `local.properties` point there.
 
+## v0.3.4: change groups and playlists, unsent messages, welcome screen (31 December 2026, not released)
+
+Checked with unit tests, all database tests and the local stack's API. **Not checked on a phone or an emulator.** Migration 16 is on the hosted project since 31 December 2026; v0.3.3 keeps working with it.
+
+- Groups: any member adds people they are connected with (up to 50 in a group); the owner renames it. New members see messages from the moment they joined, not earlier ones; the database enforces this. When the owner leaves, the longest-standing member becomes the owner.
+- Playlists: "Edit playlist" changes the name and who sees it. The ⋯ button on a song moves it to the top, up or down, or removes it.
+- Unsent messages: a text message is stored on the phone before it is sent. Without a connection it shows "Waiting to send" and goes out when the connection returns. It survives closing the app, but nothing is sent while the app is closed. Tap to try now, hold to delete. Signing out deletes unsent messages. Shared songs do not wait; they fail as before.
+- Message limit: 30 messages a minute per person. The server also sets the time of each message, so a changed client cannot backdate one.
+- Welcome screen once after signing up, with "Find friends" and "Look around first".
+- The Room database is now version 2 (new `outbox_messages` table) with a real migration; it is no longer wiped when its structure changes.
+- Fixed the one Android lint error (the bottom bar used a restricted navigation API).
+- Migration 16: `20261231000016_groups_playlists_message_limit.sql`, checked by `groups_playlists_limit_test.sql`.
+
 ## v0.3.3: one search, 18+ check, no automatic playback (30 December 2026, released on GitHub 31 December 2026)
 
 - Home has no search box. Discover's search finds people (up to 5, "See all" opens the full people search) as well as songs.
@@ -156,11 +170,11 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 
 ## Not implemented
 
-- Email-confirmation handling beyond a "check your inbox" message (untested), social logins, onboarding
+- Email-confirmation handling beyond a "check your inbox" message (untested), social logins
 - A "private account" switch (every account approves followers today)
-- Full-length songs (needs a licence; see Known limitations), renaming playlists and reordering their songs, catalogue rows in Supabase
-- Push notifications for messages and requests (needs Firebase and the hosted backend), offline outbox
-- Adding people to a group after it is created, renaming a group, group photos; a moderator screen for reports
+- Full-length songs (needs a licence; see Known limitations), catalogue rows in Supabase
+- Push notifications for messages and requests (needs Firebase and the hosted backend), sending messages while the app is closed
+- Removing someone from a group, group photos; a moderator screen for reports
 - Crash reporting vendor (a no-op `CrashReporter` is bound), analytics, Play App Signing (local release signing is done)
 - Light theme design, tablet/landscape layouts, localisation beyond English
 
@@ -171,12 +185,11 @@ Checked with unit tests, the database tests and the local stack's API. Migration
 - `profiles` are readable by every signed-in user (needed for people search); add privacy controls before launch if private accounts are wanted.
 - Usernames taken at sign-up silently get a placeholder (`user_xxxx`); the user can change it in Edit profile, but the sign-up screen cannot warn in advance because anonymous users cannot read profiles.
 - Retrofit is in the version catalog but unused; the Supabase Kotlin client is a community library (pin and review upgrades).
-- `fallbackToDestructiveMigration` is on for Room because every table is a cache; replace with real migrations before storing device-only data.
+- Room holds unsent messages since v0.3.4, so every change to its tables needs a migration.
 - Accessibility: content descriptions, headings and 44 dp targets were applied, but no TalkBack testing or formal audit was done.
 - Not tested: tablets, small screens, process death, slow networks, the light theme.
 - Local-only test accounts exist in the local Supabase database; they are not in the repository.
 
-- **Previews play back to back through a whole search list.** Apple's terms say previews must promote the song and not be used for independent entertainment. Auto-advancing through 25 previews may cross that line; a decision is needed (see next steps).
 - The iTunes Search API allows about 20 requests per minute per IP and is free with no SLA; it is fine for development but not a production catalogue.
 - The Wi-Fi test setup sends traffic over plain HTTP on the home network (debug builds only). Never ship it; production must use the hosted project over HTTPS.
 - On the local stack the second phone was simulated through the API from the PC. On the hosted project a second account accepted a follow and chatted both ways; two real phones in a **group** have not been tested.
@@ -190,7 +203,8 @@ None for testers. Push notifications need a Firebase project (the hosted backend
 
 ## Next steps
 
-1. Add the password reset redirect URL in the hosted dashboard, then check v0.3.1 against the hosted project and share it.
-2. Push notifications (Firebase Cloud Messaging plus a server function), which needs a Firebase project.
-3. Before a Play Store release: email confirmation with a real email sender, crash reporting.
-4. Decide whether previews should stop after one song or keep auto-advancing, and whether follow lists should be visible to approved followers only.
+1. Check v0.3.4 on a phone, then release it.
+2. Make sure `butter://reset-password` is in the hosted project's redirect URLs.
+3. Push notifications (Firebase Cloud Messaging plus a server function), which needs a Firebase project.
+4. Before a Play Store release: email confirmation with a real email sender, crash reporting. Draft store text: [STORE_LISTING.md](STORE_LISTING.md).
+5. Decide whether follow lists should be visible to approved followers only.

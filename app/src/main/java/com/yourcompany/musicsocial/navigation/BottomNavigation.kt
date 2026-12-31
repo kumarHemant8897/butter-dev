@@ -1,7 +1,6 @@
 package com.yourcompany.musicsocial.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -22,11 +21,10 @@ import kotlinx.collections.immutable.toImmutableList
 @Composable
 fun AppBottomNavigation(navController: NavHostController, modifier: Modifier = Modifier) {
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val backStack by navController.currentBackStack.collectAsState()
     val current = backStackEntry?.destination.currentScreen()
     // Shared screens outside the tab graphs (a chart, a profile, a chat) keep the tab they were opened
-    // from highlighted: the nearest tab screen below them in the back stack.
-    val selected = current ?: backStack.asReversed().firstNotNullOfOrNull { it.destination.currentScreen() }
+    // from highlighted.
+    val selected = remember(backStackEntry) { current ?: navController.tabBelow() }
 
     val labels = Screen.entries.map { stringResource(it.label) }
     val items = remember(labels) {
@@ -51,6 +49,15 @@ internal fun NavDestination?.currentScreen(): Screen? =
     this?.hierarchy?.let { hierarchy ->
         Screen.entries.firstOrNull { screen -> hierarchy.any { it.hasRoute(screen.graphRouteClass) } }
     }
+
+/**
+ * The tab under a shared screen. Switching tabs pops back to the start tab first (see
+ * [navigateToTopLevel]), so the back stack holds the start tab and at most one other: that one wins.
+ */
+private fun NavController.tabBelow(): Screen? {
+    val open = Screen.entries.filter { screen -> runCatching { getBackStackEntry(screen.graphRoute) }.isSuccess }
+    return open.firstOrNull { it != Screen.HOME } ?: open.firstOrNull()
+}
 
 /** Pops shared screens off the stack until [screen]'s start destination is on top. */
 private fun NavController.popToTabStart(screen: Screen) {

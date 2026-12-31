@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.core.domain.repository
 
+import com.yourcompany.musicsocial.core.domain.model.GroupInfo
 import com.yourcompany.musicsocial.core.domain.model.ConversationSummary
 import com.yourcompany.musicsocial.core.domain.model.Message
 import com.yourcompany.musicsocial.core.domain.model.OutgoingMessage
@@ -54,11 +55,23 @@ interface ChatRepository {
     /** Everyone in the conversation, including the signed-in user. */
     suspend fun getMembers(conversationId: String): AppResult<List<UserSummary>>
 
+    /** Fails with AppError.NotFound when the signed-in user is not in the group. */
+    suspend fun getGroup(conversationId: String): AppResult<GroupInfo>
+
+    /** Adds connected people to a group (see [createGroup]). They do not see earlier messages. */
+    suspend fun addMembers(conversationId: String, memberIds: List<String>): AppResult<Unit>
+
+    /** Owner only. [title] is trimmed; 1 to 80 characters. */
+    suspend fun renameGroup(conversationId: String, title: String): AppResult<Unit>
+
     /** The signed-in user leaves the conversation; it disappears from their chat list. */
     suspend fun leave(conversationId: String): AppResult<Unit>
 
     companion object {
         /** Matches the conversations.title CHECK constraint. */
         const val GROUP_TITLE_MAX_LENGTH = 80
+
+        /** Everyone in the group, including the signed-in user. Matches the database functions. */
+        const val GROUP_MAX_MEMBERS = 50
     }
 }

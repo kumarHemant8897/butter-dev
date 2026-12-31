@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.feature.chat.presentation.viewmodel
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,20 +34,34 @@ data class NewGroupUiState(
     val error: AppError? = null,
     /** Set once the group exists; the screen opens it. */
     val created: ConversationRoute? = null,
+    /** Adding people to a group that exists, instead of creating one. */
+    val isAdding: Boolean = false,
+    /** The people were added; the screen goes back to the group. */
+    val hasAdded: Boolean = false,
+    /** Members the group already has, including the signed-in user. */
+    val memberCount: Int = 1,
 ) {
+    val isTooMany: Boolean get() = memberCount + selected.size > ChatRepository.GROUP_MAX_MEMBERS
     val titleTooLong: Boolean get() = title.trim().length > ChatRepository.GROUP_TITLE_MAX_LENGTH
-    val canCreate: Boolean get() = title.isNotBlank() && !titleTooLong && selected.isNotEmpty() && !isCreating
+    val canCreate: Boolean
+        get() = (isAdding || (title.isNotBlank() && !titleTooLong)) && selected.isNotEmpty() && !isTooMany && !isCreating
 }
 
-/** Name a group and pick members from the people you are connected with (the database allows only those). */
+/**
+ * Name a group and pick members from the people you are connected with (the database allows only those).
+ * With a conversation id (AddMembersRoute) it adds people to that group instead.
+ */
 @HiltViewModel
 class NewGroupViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
     private val chatRepository: ChatRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(NewGroupUiState())
+    private val groupId: String? = savedStateHandle.get<String>(ARG_CONVERSATION_ID)
+
+    private val _uiState = MutableStateFlow(NewGroupUiState(isAdding = groupId != null))
     val uiState: StateFlow<NewGroupUiState> = _uiState.asStateFlow()
 
     init {
@@ -66,6 +81,13 @@ class NewGroupViewModel @Inject constructor(
         if (!state.canCreate) return
         _uiState.update { it.copy(isCreating = true, error = null) }
         viewModelScope.launch {
+            if (groupId != null) {
+                when (val result = chatRepository.addMembers(groupId, state.selected.toList())) {
+                    is AppResult.Success -> _uiState.update { it.copy(isCreating = false, hasAdded = true) }
+                    is AppResult.Failure -> _uiState.update { it.copy(isCreating = false, error = result.error) }
+                }
+                return@launch
+            }
             val title = state.title.trim()
             when (val result = chatRepository.createGroup(title, state.selected.toList())) {
                 is AppResult.Success -> _uiState.update { it.copy(isCreating = false, created = ConversationRoute(result.data, title, isGroup = true)) }
@@ -84,6 +106,14 @@ class NewGroupViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = false, error = AppError.Auth.NotSignedIn) }
                 return@launch
             }
+            val members = when (val result = groupId?.let { chatRepository.getMembers(it) }) {
+                null -> emptySet()
+                is AppResult.Success -> result.data.map { it.id }.toSet()
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(isLoading = false, error = result.error) }
+                    return@launch
+                }
+            }
             val followers = async { userRepository.getFollowers(me) }
             val following = async { userRepository.getFollowing(me) }
             val a = followers.await()
@@ -94,9 +124,14 @@ class NewGroupViewModel @Inject constructor(
             }
             val people = (a.getOrNull().orEmpty() + b.getOrNull().orEmpty())
                 .distinctBy { it.id }
-                .filter { it.id != me }
+                .filter { it.id != me && it.id !in members }
                 .sortedBy { it.displayName.lowercase() }
-            _uiState.update { it.copy(isLoading = false, people = people) }
+            _uiState.update { it.copy(isLoading = false, people = people, memberCount = members.size.coerceAtLeast(1)) }
         }
+    }
+
+    companion object {
+        /** Matches the property name of AddMembersRoute, which is how Navigation stores it. */
+        const val ARG_CONVERSATION_ID = "conversationId"
     }
 }

@@ -4,7 +4,7 @@ import com.yourcompany.musicsocial.core.domain.model.DeliveryStatus
 import com.yourcompany.musicsocial.core.domain.model.Message
 import com.yourcompany.musicsocial.core.domain.model.MessageContent
 import com.yourcompany.musicsocial.core.domain.model.OutgoingMessage
-import com.yourcompany.musicsocial.core.domain.repository.ChatRepository
+import com.yourcompany.musicsocial.core.domain.repository.MessageOutbox
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
 import io.mockk.coEvery
@@ -17,18 +17,18 @@ import java.time.Instant
 
 class SendTextMessageUseCaseTest {
 
-    private val chatRepository = mockk<ChatRepository>()
-    private val sendTextMessage = SendTextMessageUseCase(chatRepository)
+    private val outbox = mockk<MessageOutbox>()
+    private val sendTextMessage = SendTextMessageUseCase(outbox)
 
     @Test
-    fun `blank text is rejected without calling the repository`() = runTest {
+    fun `blank text is rejected without calling the outbox`() = runTest {
         val result = sendTextMessage(conversationId = "c1", rawText = "   \n ", clientMessageId = "client-1")
 
         assertEquals(
             AppResult.Failure(AppError.Validation(SendTextMessageUseCase.FIELD_BODY, SendTextMessageUseCase.RULE_BLANK)),
             result,
         )
-        coVerify(exactly = 0) { chatRepository.sendMessage(any(), any(), any()) }
+        coVerify(exactly = 0) { outbox.send(any(), any(), any()) }
     }
 
     @Test
@@ -41,7 +41,7 @@ class SendTextMessageUseCaseTest {
             AppResult.Failure(AppError.Validation(SendTextMessageUseCase.FIELD_BODY, SendTextMessageUseCase.RULE_TOO_LONG)),
             result,
         )
-        coVerify(exactly = 0) { chatRepository.sendMessage(any(), any(), any()) }
+        coVerify(exactly = 0) { outbox.send(any(), any(), any()) }
     }
 
     @Test
@@ -55,19 +55,19 @@ class SendTextMessageUseCaseTest {
             editedAt = null,
             status = DeliveryStatus.SENT,
         )
-        coEvery { chatRepository.sendMessage(any(), any(), any()) } returns AppResult.Success(sent)
+        coEvery { outbox.send(any(), any(), any()) } returns AppResult.Success(sent)
 
         val result = sendTextMessage("c1", "  hey, listen to this  ", "client-1")
 
         assertEquals(AppResult.Success(sent), result)
         coVerify(exactly = 1) {
-            chatRepository.sendMessage("c1", OutgoingMessage.Text("hey, listen to this"), "client-1")
+            outbox.send("c1", "hey, listen to this", "client-1")
         }
     }
 
     @Test
-    fun `repository failure is passed through unchanged`() = runTest {
-        coEvery { chatRepository.sendMessage(any(), any(), any()) } returns AppResult.Failure(AppError.Network.Unavailable)
+    fun `outbox failure is passed through unchanged`() = runTest {
+        coEvery { outbox.send(any(), any(), any()) } returns AppResult.Failure(AppError.Network.Unavailable)
 
         val result = sendTextMessage("c1", "hello", "client-1")
 

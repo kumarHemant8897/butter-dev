@@ -1,5 +1,9 @@
 package com.yourcompany.musicsocial.feature.auth.presentation.viewmodel
 
+import com.yourcompany.musicsocial.core.testing.fake.FakeWelcomeState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertTrue
 import com.yourcompany.musicsocial.core.domain.model.SignUpOutcome
 import com.yourcompany.musicsocial.core.domain.result.AppError
 import com.yourcompany.musicsocial.core.domain.result.AppResult
@@ -25,8 +29,10 @@ class AuthViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val auth = FakeAuthRepository()
+    private val welcome = FakeWelcomeState()
     private val viewModel = AuthViewModel(
         auth,
+        welcome,
         ValidateEmailUseCase(),
         ValidatePasswordUseCase(),
         ValidateUsernameUseCase(),
@@ -137,6 +143,25 @@ class AuthViewModelTest {
         assertEquals(AuthNotice.CONFIRM_EMAIL, state.notice)
         assertEquals("hemant@example.com", state.email)
         assertEquals("", state.password)
+    }
+
+    @Test
+    fun `signing up asks for the welcome screen, a failed sign-up does not`() = runTest {
+        fun signUp() {
+            viewModel.onModeChange(AuthMode.SIGN_UP)
+            fillSignIn()
+            viewModel.onUsernameChange("hemantkumar")
+            viewModel.onDisplayNameChange("Hemant Kumar")
+            viewModel.onAdultChange(true)
+            viewModel.onSubmit()
+        }
+        auth.signUpResult = AppResult.Failure(AppError.Network.Unavailable)
+        signUp()
+        assertFalse(welcome.isPending.first())
+
+        auth.signUpResult = AppResult.Success(SignUpOutcome.SIGNED_IN)
+        signUp()
+        assertTrue(welcome.isPending.first())
     }
 
     @Test

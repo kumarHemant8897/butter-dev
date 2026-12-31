@@ -5,6 +5,8 @@
     <string name="playlist_new">New playlist</string>
     <string name="playlist_name_hint">Playlist name</string>
     <string name="playlist_create">Create</string>
+    <string name="playlist_edit">Edit playlist</string>
+    <string name="playlist_save">Save</string>
     <string name="playlist_public">Followers can see it</string>
     <string name="playlist_public_hint">Off: only you see this playlist.</string>
     <string name="playlist_name_too_long">Use at most 100 characters</string>
@@ -28,6 +30,8 @@
     <string name="error_forbidden_message">You don\'t have access to this.</string>
     <string name="error_server_title">Something broke on our side</string>
     <string name="error_server_message">We\'re on it. Try again in a moment.</string>
+    <string name="error_rate_title">Slow down a little</string>
+    <string name="error_rate_message">That was a lot in a short time. Wait a moment.</string>
     <string name="error_not_found_title">Nothing here</string>
     <string name="error_not_found_message">This may have been deleted or made private.</string>
     <string name="error_conflict_title">Already taken</string>

@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.feature.auth.presentation.viewmodel
 
+import com.yourcompany.musicsocial.core.domain.system.WelcomeState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yourcompany.musicsocial.core.domain.model.SignUpOutcome
@@ -29,6 +30,7 @@ import javax.inject.Inject
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val welcomeState: WelcomeState,
     private val validateEmail: ValidateEmailUseCase,
     private val validatePassword: ValidatePasswordUseCase,
     private val validateUsername: ValidateUsernameUseCase,
@@ -107,6 +109,8 @@ class AuthViewModel @Inject constructor(
         _uiState.update { it.copy(isSubmitting = true, error = null, notice = null) }
         viewModelScope.launch {
             if (signingUp) {
+                // Before the account exists: a successful sign-up opens the main app at once.
+                welcomeState.setPending(true)
                 val result = authRepository.signUpWithEmail(
                     email = cleanEmail,
                     password = state.password,
@@ -126,7 +130,10 @@ class AuthViewModel @Inject constructor(
                             }
                         }
                     },
-                    onFailure = { error -> _uiState.update { it.copy(isSubmitting = false, error = error) } },
+                    onFailure = { error ->
+                        welcomeState.setPending(false)
+                        _uiState.update { it.copy(isSubmitting = false, error = error) }
+                    },
                 )
             } else {
                 authRepository.signInWithEmail(cleanEmail, state.password).fold(

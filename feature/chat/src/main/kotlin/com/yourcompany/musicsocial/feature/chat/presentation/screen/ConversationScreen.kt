@@ -91,13 +91,43 @@ internal fun ConversationRoute(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onAddMembers: () -> Unit,
     viewModel: ConversationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val activeSong by viewModel.activeSong.collectAsStateWithLifecycle()
     LaunchedEffect(state.hasLeft) { if (state.hasLeft) onBack() }
     if (state.isMembersOpen) {
-        MembersSheet(state, onOpenProfile = { id -> viewModel.onHideMembers(); onOpenProfile(id) }, onLeave = viewModel::onRequestLeave, onDismiss = viewModel::onHideMembers)
+        MembersSheet(
+            state = state,
+            onOpenProfile = { id -> viewModel.onHideMembers(); onOpenProfile(id) },
+            onAddMembers = { viewModel.onHideMembers(); onAddMembers() },
+            onRename = viewModel::onRequestRename,
+            onLeave = viewModel::onRequestLeave,
+            onDismiss = viewModel::onHideMembers,
+        )
+    }
+    state.renameDraft?.let { draft ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = viewModel::onDismissRename,
+            title = { Text(stringResource(R.string.group_rename)) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = draft,
+                    onValueChange = viewModel::onRenameChange,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.group_name_hint)) },
+                    isError = state.isNameTooLong,
+                    supportingText = if (state.isNameTooLong) ({ Text(stringResource(R.string.group_name_too_long)) }) else null,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = viewModel::onConfirmRename, enabled = state.canSaveName) {
+                    Text(stringResource(R.string.group_save))
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = viewModel::onDismissRename) { Text(stringResource(R.string.group_cancel)) } },
+        )
     }
     if (state.isConfirmingLeave) {
         androidx.compose.material3.AlertDialog(
@@ -138,6 +168,7 @@ internal fun ConversationRoute(
             onDraftChange = viewModel::onDraftChange,
             onSend = viewModel::onSend,
             onRetrySend = viewModel::onRetrySend,
+            onDiscard = viewModel::onDiscard,
             onRetryLoad = viewModel::onRetryLoad,
             onPlaySong = viewModel::onPlaySong,
             onLoadOlder = viewModel::onLoadOlder,
@@ -156,6 +187,7 @@ internal data class ConversationActions(
     val onDraftChange: (String) -> Unit = {},
     val onSend: () -> Unit = {},
     val onRetrySend: (String) -> Unit = {},
+    val onDiscard: (String) -> Unit = {},
     val onRetryLoad: () -> Unit = {},
     val onPlaySong: (String) -> Unit = {},
     val onLoadOlder: () -> Unit = {},
@@ -253,7 +285,13 @@ private fun Thread(state: ConversationUiState, actions: ConversationActions, act
                             onLongPress = openPicker,
                         )
                     } else {
-                        Bubble(message, showSeen = message.id == newestMineReadId, onRetry = { actions.onRetrySend(message.id) }, onLongPress = openPicker)
+                        Bubble(
+                            message = message,
+                            showSeen = message.id == newestMineReadId,
+                            onRetry = { actions.onRetrySend(message.id) },
+                            onDiscard = { actions.onDiscard(message.id) },
+                            onLongPress = openPicker,
+                        )
                     }
                     ReactionPicker(
                         expanded = reactingTo == message.id,
@@ -388,9 +426,10 @@ private fun Header(state: ConversationUiState, actions: ConversationActions) {
 }
 
 @Composable
-private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Unit, onLongPress: (() -> Unit)?) {
+private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Unit, onDiscard: () -> Unit, onLongPress: (() -> Unit)?) {
     val mine = message.isMine
     val failed = message.status == DeliveryStatus.FAILED
+    val unsent = failed || message.status == DeliveryStatus.QUEUED
     val shape = RoundedCornerShape(
         topStart = 18.dp,
         topEnd = 18.dp,
@@ -404,6 +443,8 @@ private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Uni
         MessageContent.Deleted -> stringResource(R.string.chat_deleted)
     }
     val reactLabel = stringResource(R.string.chat_react)
+    val retryLabel = stringResource(R.string.chat_retry)
+    val discardLabel = stringResource(R.string.chat_discard)
     Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Box(
             Modifier
@@ -411,7 +452,20 @@ private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Uni
                 .clip(shape)
                 .background(if (mine) MaterialTheme.colorScheme.primary else ButterTheme.colors.card)
                 .then(if (onLongPress != null) Modifier.combinedClickable(onLongClickLabel = reactLabel, onLongClick = onLongPress, onClick = {}) else Modifier)
-                .then(if (failed) Modifier.border(1.dp, MaterialTheme.colorScheme.error, shape).clickable(role = Role.Button, onClick = onRetry) else Modifier)
+                .then(if (failed) Modifier.border(1.dp, MaterialTheme.colorScheme.error, shape) else Modifier)
+                .then(
+                    if (unsent) {
+                        Modifier.combinedClickable(
+                            role = Role.Button,
+                            onClickLabel = retryLabel,
+                            onLongClickLabel = discardLabel,
+                            onLongClick = onDiscard,
+                            onClick = onRetry,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
             Text(
@@ -422,6 +476,7 @@ private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Uni
         }
         val meta = when (message.status) {
             DeliveryStatus.SENDING -> stringResource(R.string.chat_sending)
+            DeliveryStatus.QUEUED -> stringResource(R.string.chat_queued)
             DeliveryStatus.FAILED -> stringResource(R.string.chat_failed)
             else -> clockTime(message.sentAt) + if (showSeen) " · " + stringResource(R.string.chat_seen) else ""
         }
@@ -434,10 +489,17 @@ private fun Bubble(message: ThreadMessage, showSeen: Boolean, onRetry: () -> Uni
     }
 }
 
-/** Group members (tap someone to open their profile) and Leave group. */
+/** Group members (tap someone to open their profile), Add people, Rename (owner) and Leave group. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun MembersSheet(state: ConversationUiState, onOpenProfile: (String) -> Unit, onLeave: () -> Unit, onDismiss: () -> Unit) {
+private fun MembersSheet(
+    state: ConversationUiState,
+    onOpenProfile: (String) -> Unit,
+    onAddMembers: () -> Unit,
+    onRename: () -> Unit,
+    onLeave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ButterTheme.colors.surfaceSecondary) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = Spacing.lg)) {
             Text(
@@ -454,6 +516,14 @@ private fun MembersSheet(state: ConversationUiState, onOpenProfile: (String) -> 
                         avatarUrl = member.avatarUrl,
                         onClick = if (isMe) null else ({ onOpenProfile(member.id) }),
                     )
+                }
+            }
+            androidx.compose.material3.TextButton(onClick = onAddMembers, modifier = Modifier.padding(horizontal = Spacing.md)) {
+                Text(stringResource(R.string.group_add_people))
+            }
+            if (state.canRename) {
+                androidx.compose.material3.TextButton(onClick = onRename, modifier = Modifier.padding(horizontal = Spacing.md)) {
+                    Text(stringResource(R.string.group_rename))
                 }
             }
             androidx.compose.material3.TextButton(onClick = onLeave, modifier = Modifier.padding(horizontal = Spacing.md)) {

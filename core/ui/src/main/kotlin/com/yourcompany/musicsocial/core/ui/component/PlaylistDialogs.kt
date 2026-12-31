@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.core.ui.component
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,14 +55,35 @@ fun CreatePlaylistDialog(
     onCreate: (title: String, isPublic: Boolean) -> Unit,
     onDismiss: () -> Unit,
     creating: Boolean = false,
+) = PlaylistDialog(R.string.playlist_new, R.string.playlist_create, "", true, onCreate, onDismiss, creating)
+
+/** Rename a playlist and change who sees it. [saving] disables the buttons while it is saved. */
+@Composable
+fun EditPlaylistDialog(
+    title: String,
+    isPublic: Boolean,
+    onSave: (title: String, isPublic: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    saving: Boolean = false,
+) = PlaylistDialog(R.string.playlist_edit, R.string.playlist_save, title, isPublic, onSave, onDismiss, saving)
+
+@Composable
+private fun PlaylistDialog(
+    @StringRes heading: Int,
+    @StringRes confirmLabel: Int,
+    initialTitle: String,
+    initialPublic: Boolean,
+    onConfirm: (title: String, isPublic: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    busy: Boolean,
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var isPublic by rememberSaveable { mutableStateOf(true) }
+    var title by rememberSaveable { mutableStateOf(initialTitle) }
+    var isPublic by rememberSaveable { mutableStateOf(initialPublic) }
     val tooLong = title.trim().length > PlaylistRepository.TITLE_MAX_LENGTH
-    val canCreate = title.isNotBlank() && !tooLong && !creating
+    val canConfirm = title.isNotBlank() && !tooLong && !busy
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.playlist_new)) },
+        title = { Text(stringResource(heading)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 OutlinedTextField(
@@ -87,10 +109,10 @@ fun CreatePlaylistDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onCreate(title.trim(), isPublic) }, enabled = canCreate) { Text(stringResource(R.string.playlist_create)) }
+            TextButton(onClick = { onConfirm(title.trim(), isPublic) }, enabled = canConfirm) { Text(stringResource(confirmLabel)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !creating) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

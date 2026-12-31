@@ -88,6 +88,7 @@ fun Int.toAppError(): AppError = when (this) {
     403 -> AppError.Auth.Forbidden
     404 -> AppError.NotFound
     409 -> AppError.Conflict
+    429 -> AppError.RateLimited
     400, 422 -> AppError.Validation(field = "request", rule = "rejected")
     in 500..599 -> AppError.Server(this)
     else -> AppError.Server(this)

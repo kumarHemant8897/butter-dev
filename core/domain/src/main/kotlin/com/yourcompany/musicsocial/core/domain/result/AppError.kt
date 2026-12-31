@@ -33,6 +33,9 @@ sealed interface AppError {
     /** The backend answered with a 5xx or an unexpected status. */
     data class Server(val statusCode: Int?) : AppError
 
+    /** Too many requests in a short time; the same request works a little later. */
+    data object RateLimited : AppError
+
     /** A single requested item does not exist (or is not visible to this user). */
     data object NotFound : AppError
 
@@ -48,3 +51,11 @@ sealed interface AppError {
     /** Anything we did not anticipate. Details are logged by the data layer, never shown to users. */
     data object Unknown : AppError
 }
+
+/** The same request can work later without the user changing anything. */
+val AppError.isTemporary: Boolean
+    get() = when (this) {
+        is AppError.Network, AppError.RateLimited, AppError.Auth.SessionExpired, AppError.Auth.NotSignedIn -> true
+        is AppError.Server -> statusCode == null || statusCode >= 500
+        else -> false
+    }

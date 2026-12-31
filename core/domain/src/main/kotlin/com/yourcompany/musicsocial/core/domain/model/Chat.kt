@@ -47,9 +47,26 @@ sealed interface MessageContent {
 
 /**
  * Delivery state from the sender's point of view.
- * SENDING and FAILED are local-only; the others are derived from members' read/delivery cursors.
+ * SENDING, QUEUED (waits for a connection) and FAILED are local-only; the others are derived from members' read/delivery cursors.
  */
-enum class DeliveryStatus { SENDING, SENT, DELIVERED, READ, FAILED }
+enum class DeliveryStatus { SENDING, QUEUED, SENT, DELIVERED, READ, FAILED }
+
+/** What a member can see and do about a group, besides its members. */
+data class GroupInfo(
+    val title: String,
+    /** Only the owner renames a group. */
+    val isOwner: Boolean,
+)
+
+/** A text message that is kept on the phone because the server has not stored it yet. */
+data class UnsentMessage(
+    val clientId: String,
+    val conversationId: String,
+    val body: String,
+    val writtenAt: Instant,
+    /** The server refused it, so it is not sent again unless the user asks. */
+    val isRefused: Boolean,
+)
 
 /** What the user is sending. Kept separate from [MessageContent] because a send cannot be "Deleted". */
 sealed interface OutgoingMessage {

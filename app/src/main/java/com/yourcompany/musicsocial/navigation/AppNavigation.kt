@@ -49,6 +49,9 @@ fun MusicSocialAppShell(
     /** From an invite link: opened once, then [onProfileOpened]. */
     openProfileId: String? = null,
     onProfileOpened: () -> Unit = {},
+    /** From the welcome screen: opened once, then [onPeopleSearchOpened]. */
+    openPeopleSearch: Boolean = false,
+    onPeopleSearchOpened: () -> Unit = {},
 ) {
     val playback by shellViewModel.playback.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -62,6 +65,13 @@ fun MusicSocialAppShell(
         if (openProfileId != null && isReady) {
             onProfileOpened()
             navController.navigate(UserProfileRoute(openProfileId)) { launchSingleTop = true }
+        }
+    }
+
+    LaunchedEffect(openPeopleSearch, isReady) {
+        if (openPeopleSearch && isReady) {
+            onPeopleSearchOpened()
+            navController.navigate(PeopleSearchRoute) { launchSingleTop = true }
         }
     }
 

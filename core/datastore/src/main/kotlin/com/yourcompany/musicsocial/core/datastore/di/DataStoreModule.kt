@@ -1,5 +1,7 @@
 package com.yourcompany.musicsocial.core.datastore.di
 
+import com.yourcompany.musicsocial.core.datastore.AppPreferencesDataSource
+import com.yourcompany.musicsocial.core.domain.system.WelcomeState
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -20,6 +22,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 internal object DataStoreModule {
+
+    @Provides
+    fun provideWelcomeState(preferences: AppPreferencesDataSource): WelcomeState = preferences
 
     /** Exactly one DataStore instance per file is allowed, hence @Singleton. */
     @Provides

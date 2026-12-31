@@ -48,7 +48,7 @@ import com.yourcompany.musicsocial.feature.chat.presentation.viewmodel.NewGroupV
 internal fun NewGroupRoute(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
-    onCreated: (ConversationRoute) -> Unit,
+    onCreated: (ConversationRoute) -> Unit = {},
     viewModel: NewGroupViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -58,6 +58,7 @@ internal fun NewGroupRoute(
             onCreated(it)
         }
     }
+    LaunchedEffect(state.hasAdded) { if (state.hasAdded) onBack() }
     NewGroupScreen(state, contentPadding, onBack, viewModel::onTitleChange, viewModel::onToggle, viewModel::onCreate, viewModel::onRetry)
 }
 
@@ -76,13 +77,20 @@ internal fun NewGroupScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(icon = AppIcons.Back, contentDescription = stringResource(R.string.chat_back), onClick = onBack)
             Text(
-                stringResource(R.string.group_title),
+                stringResource(if (state.isAdding) R.string.group_add_people else R.string.group_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f).padding(start = Spacing.sm).semantics { heading() },
             )
-            PrimaryButton(stringResource(R.string.group_create), onClick = onCreate, enabled = state.canCreate, loading = state.isCreating, size = ButtonSize.Compact)
+            PrimaryButton(stringResource(if (state.isAdding) R.string.group_add else R.string.group_create), onClick = onCreate, enabled = state.canCreate, loading = state.isCreating, size = ButtonSize.Compact)
         }
-        OutlinedTextField(
+        if (state.isAdding) {
+            Text(
+                stringResource(R.string.group_add_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = ButterTheme.colors.textSecondary,
+                modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.xs),
+            )
+        } else OutlinedTextField(
             value = state.title,
             onValueChange = onTitleChange,
             singleLine = true,
@@ -91,6 +99,14 @@ internal fun NewGroupScreen(
             supportingText = if (state.titleTooLong) ({ Text(stringResource(R.string.group_name_too_long)) }) else null,
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screenHorizontal),
         )
+        if (state.isTooMany) {
+            Text(
+                stringResource(R.string.group_full),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.xs),
+            )
+        }
         state.error?.takeIf { state.people.isNotEmpty() }?.let { error ->
             Text(
                 stringResource(error.toErrorCopy().message),
@@ -109,7 +125,7 @@ internal fun NewGroupScreen(
                 }
                 state.people.isEmpty() -> item(key = "nobody") {
                     Text(
-                        stringResource(R.string.group_nobody),
+                        stringResource(if (state.isAdding) R.string.group_nobody_to_add else R.string.group_nobody),
                         style = MaterialTheme.typography.bodyMedium,
                         color = ButterTheme.colors.textSecondary,
                         modifier = Modifier.padding(Spacing.screenHorizontal),

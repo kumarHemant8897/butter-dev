@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.data.chat.repository
 
+import com.yourcompany.musicsocial.core.domain.model.GroupInfo
 import com.yourcompany.musicsocial.core.domain.model.ConversationSummary
 import com.yourcompany.musicsocial.core.domain.model.Message
 import com.yourcompany.musicsocial.core.domain.model.MessageReaction
@@ -77,8 +78,7 @@ internal class ChatRepositoryImpl @Inject constructor(
 
     override suspend fun createGroup(title: String, memberIds: List<String>): AppResult<String> {
         val trimmed = title.trim()
-        if (trimmed.isEmpty()) return AppResult.Failure(AppError.Validation("title", "blank"))
-        if (trimmed.length > ChatRepository.GROUP_TITLE_MAX_LENGTH) return AppResult.Failure(AppError.Validation("title", "too_long"))
+        titleError(trimmed)?.let { return AppResult.Failure(it) }
         if (memberIds.isEmpty()) return AppResult.Failure(AppError.Validation("members", "empty"))
         return remote.createGroup(trimmed, memberIds.distinct())
     }
@@ -87,6 +87,33 @@ internal class ChatRepositoryImpl @Inject constructor(
         remote.getMembers(conversationId).map { rows ->
             rows.mapNotNull { row -> row.person?.let { UserSummary(it.id, it.username, it.displayName, it.avatarUrl) } }
         }
+
+    override suspend fun getGroup(conversationId: String): AppResult<GroupInfo> {
+        val me = remote.currentUserId()
+        return remote.getGroup(conversationId).flatMap { group ->
+            if (group == null) return@flatMap AppResult.Failure(AppError.NotFound)
+            AppResult.Success(GroupInfo(group.title.orEmpty(), isOwner = group.members.any { it.userId == me && it.role == ROLE_OWNER }))
+        }
+    }
+
+    override suspend fun addMembers(conversationId: String, memberIds: List<String>): AppResult<Unit> {
+        if (memberIds.isEmpty()) return AppResult.Failure(AppError.Validation("members", "empty"))
+        return remote.addMembers(conversationId, memberIds.distinct()).map { }
+    }
+
+    override suspend fun renameGroup(conversationId: String, title: String): AppResult<Unit> {
+        val trimmed = title.trim()
+        titleError(trimmed)?.let { return AppResult.Failure(it) }
+        return remote.renameGroup(conversationId, trimmed).flatMap { renamed ->
+            if (renamed) AppResult.Success(Unit) else AppResult.Failure(AppError.Auth.Forbidden)
+        }
+    }
+
+    private fun titleError(title: String): AppError? = when {
+        title.isEmpty() -> AppError.Validation("title", "blank")
+        title.length > ChatRepository.GROUP_TITLE_MAX_LENGTH -> AppError.Validation("title", "too_long")
+        else -> null
+    }
 
     override suspend fun leave(conversationId: String): AppResult<Unit> = remote.leave(conversationId)
 
@@ -101,6 +128,7 @@ internal class ChatRepositoryImpl @Inject constructor(
 
     private companion object {
         const val SEPARATOR = "|"
+        const val ROLE_OWNER = "owner"
 
         fun encodeCursor(createdAt: String, id: String) = createdAt + SEPARATOR + id
 

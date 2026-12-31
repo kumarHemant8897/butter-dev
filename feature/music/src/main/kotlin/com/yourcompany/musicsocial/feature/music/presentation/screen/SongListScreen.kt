@@ -1,5 +1,11 @@
 package com.yourcompany.musicsocial.feature.music.presentation.screen
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.yourcompany.musicsocial.core.ui.component.EditPlaylistDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +77,15 @@ internal fun SongListRoute(
             onDismiss = viewModel::onDismissRemove,
         )
     }
+    if (state.isEditing) {
+        EditPlaylistDialog(
+            title = state.title,
+            isPublic = state.isPublic,
+            onSave = viewModel::onSaveEdit,
+            onDismiss = viewModel::onDismissEdit,
+            saving = state.isSavingEdit,
+        )
+    }
     if (state.isConfirmingDelete) {
         ConfirmDialog(
             title = stringResource(R.string.music_delete_title),
@@ -92,6 +107,8 @@ internal fun SongListRoute(
             onOpenUrl = uriHandler::openUri,
             onRemoveSong = viewModel::onRequestRemove,
             onDeletePlaylist = viewModel::onRequestDelete,
+            onEditPlaylist = viewModel::onRequestEdit,
+            onMoveSong = viewModel::onMoveSong,
         ),
     )
 }
@@ -118,6 +135,8 @@ internal data class SongListActions(
     val onOpenUrl: (String) -> Unit = {},
     val onRemoveSong: (Int) -> Unit = {},
     val onDeletePlaylist: () -> Unit = {},
+    val onEditPlaylist: () -> Unit = {},
+    val onMoveSong: (from: Int, to: Int) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -228,8 +247,11 @@ private fun Header(state: SongListUiState, actions: SongListActions) {
             }
         }
         if (state.isOwner) {
-            TextButton(onClick = actions.onDeletePlaylist) {
-                Text(stringResource(R.string.music_delete_playlist), color = MaterialTheme.colorScheme.error)
+            Row {
+                TextButton(onClick = actions.onEditPlaylist) { Text(stringResource(R.string.music_edit_playlist)) }
+                TextButton(onClick = actions.onDeletePlaylist) {
+                    Text(stringResource(R.string.music_delete_playlist), color = MaterialTheme.colorScheme.error)
+                }
             }
         }
         Spacer(Modifier.height(Spacing.md))
@@ -240,35 +262,58 @@ private fun Header(state: SongListUiState, actions: SongListActions) {
 private fun SongListRow(song: Song, index: Int, state: SongListUiState, actions: SongListActions) {
     val isActive = song.id == state.activeSongId
     val isPlaying = isActive && state.isActiveSongPlaying
-    SongRow(
-        title = song.title,
-        // On an artist page every row is the same artist; the album says more.
-        subtitle = if (state.type == SongListType.ARTIST) song.albumTitle ?: song.artistNames else song.artistNames,
-        artworkUrl = song.artworkUrl,
-        tint = ArtworkTint.forKey(song.id),
-        leadingText = (index + 1).toString().padStart(2, '0'),
-        isActive = isActive,
-        onClick = { actions.onSongClick(index) },
-        // On your own playlist the row button removes the song; tapping the row still plays it.
-        action = if (state.isOwner) {
-            RowAction(
-                icon = AppIcons.More,
-                contentDescription = stringResource(R.string.music_remove_from, song.title),
-                onClick = { actions.onRemoveSong(index) },
-            )
-        } else {
-            RowAction(
-                icon = if (isPlaying) AppIcons.Pause else AppIcons.Play,
-                contentDescription = stringResource(if (isPlaying) R.string.music_pause else R.string.music_play, song.title),
-                tint = MaterialTheme.colorScheme.primary,
-                onClick = { actions.onSongClick(index) },
-            )
-        },
-        // Apple's terms require a link to the song in Apple Music next to every preview.
-        secondaryAction = song.externalUrl?.let { url ->
-            RowAction(AppIcons.ArrowUpRight, stringResource(R.string.music_open_apple_music, song.title), onClick = { actions.onOpenUrl(url) })
-        },
-    )
+    var isMenuOpen by remember { mutableStateOf(false) }
+    Box {
+        SongRow(
+            title = song.title,
+            // On an artist page every row is the same artist; the album says more.
+            subtitle = if (state.type == SongListType.ARTIST) song.albumTitle ?: song.artistNames else song.artistNames,
+            artworkUrl = song.artworkUrl,
+            tint = ArtworkTint.forKey(song.id),
+            leadingText = (index + 1).toString().padStart(2, '0'),
+            isActive = isActive,
+            onClick = { actions.onSongClick(index) },
+            // On your own playlist the row button opens the menu; tapping the row still plays the song.
+            action = if (state.isOwner) {
+                RowAction(
+                    icon = AppIcons.More,
+                    contentDescription = stringResource(R.string.music_song_options, song.title),
+                    onClick = { isMenuOpen = true },
+                )
+            } else {
+                RowAction(
+                    icon = if (isPlaying) AppIcons.Pause else AppIcons.Play,
+                    contentDescription = stringResource(if (isPlaying) R.string.music_pause else R.string.music_play, song.title),
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { actions.onSongClick(index) },
+                )
+            },
+            // Apple's terms require a link to the song in Apple Music next to every preview.
+            secondaryAction = song.externalUrl?.let { url ->
+                RowAction(AppIcons.ArrowUpRight, stringResource(R.string.music_open_apple_music, song.title), onClick = { actions.onOpenUrl(url) })
+            },
+        )
+        // Anchored to the button at the end of the row.
+        Box(Modifier.align(Alignment.BottomEnd)) {
+            SongMenu(isMenuOpen, index, lastIndex = state.songs.lastIndex, actions = actions, onDismiss = { isMenuOpen = false })
+        }
+    }
+}
+
+/** Move and remove a song of your own playlist. */
+@Composable
+private fun SongMenu(expanded: Boolean, index: Int, lastIndex: Int, actions: SongListActions, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = ButterTheme.colors.surfaceSecondary) {
+        @Composable
+        fun entry(label: Int, action: () -> Unit) =
+            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onDismiss(); action() })
+        if (index > 0) {
+            entry(R.string.music_move_top) { actions.onMoveSong(index, 0) }
+            entry(R.string.music_move_up) { actions.onMoveSong(index, index - 1) }
+        }
+        if (index < lastIndex) entry(R.string.music_move_down) { actions.onMoveSong(index, index + 1) }
+        entry(R.string.music_remove_song) { actions.onRemoveSong(index) }
+    }
 }
 
 private val HEADER_ART = 168.dp

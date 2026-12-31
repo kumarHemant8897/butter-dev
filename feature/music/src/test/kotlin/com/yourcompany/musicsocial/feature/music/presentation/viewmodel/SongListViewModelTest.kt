@@ -108,6 +108,50 @@ class SongListViewModelTest {
     }
 
     @Test
+    fun `moving a song shows at once and saves the whole order`() {
+        val id = playlist("me", "1", "2", "3")
+        val viewModel = viewModel(SongListKind.PLAYLIST, id = id)
+
+        viewModel.onMoveSong(2, 0)
+        viewModel.onMoveSong(0, 5)
+
+        val expected = listOf("itunes:3", "itunes:1", "itunes:2")
+        assertEquals(expected, viewModel.uiState.value.songs.map { it.id })
+        assertEquals(listOf(expected), playlists.reorders)
+    }
+
+    @Test
+    fun `a move that cannot be saved is taken back`() {
+        val id = playlist("me", "1", "2")
+        val viewModel = viewModel(SongListKind.PLAYLIST, id = id)
+        playlists.failWith = AppError.Network.Unavailable
+
+        viewModel.onMoveSong(0, 1)
+
+        assertEquals(listOf("itunes:1", "itunes:2"), viewModel.uiState.value.songs.map { it.id })
+        assertEquals(AppError.Network.Unavailable, viewModel.uiState.value.actionError)
+    }
+
+    @Test
+    fun `my playlist can be renamed and hidden, someone else's cannot be changed`() {
+        val id = playlist("me", "1")
+        val viewModel = viewModel(SongListKind.PLAYLIST, id = id)
+        viewModel.onRequestEdit()
+        assertTrue(viewModel.uiState.value.isEditing)
+        viewModel.onSaveEdit("Road trip", false)
+
+        assertFalse(viewModel.uiState.value.isEditing)
+        assertEquals("Road trip", viewModel.uiState.value.title)
+        assertFalse(viewModel.uiState.value.isPublic)
+
+        val other = viewModel(SongListKind.PLAYLIST, id = playlist("u2", "1", "2"))
+        other.onRequestEdit()
+        other.onMoveSong(0, 1)
+        assertFalse(other.uiState.value.isEditing)
+        assertTrue(playlists.reorders.isEmpty())
+    }
+
+    @Test
     fun `see all shows the whole chart in order`() {
         music.topSongs = (1..25).map { song(it.toString()) }
 

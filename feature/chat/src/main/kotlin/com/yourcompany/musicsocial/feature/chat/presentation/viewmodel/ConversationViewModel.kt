@@ -1,5 +1,8 @@
 package com.yourcompany.musicsocial.feature.chat.presentation.viewmodel
 
+import com.yourcompany.musicsocial.core.domain.model.UnsentMessage
+import com.yourcompany.musicsocial.core.domain.repository.MessageOutbox
+import com.yourcompany.musicsocial.core.domain.result.isTemporary
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -70,12 +73,20 @@ data class ConversationUiState(
     val myId: String? = null,
     val isMembersOpen: Boolean = false,
     val isConfirmingLeave: Boolean = false,
+    /** Group chats: the signed-in user may rename the group. */
+    val canRename: Boolean = false,
+    /** What is typed in the rename dialog; null while it is closed. */
+    val renameDraft: String? = null,
     /** The user left the group; the screen goes back. */
     val hasLeft: Boolean = false,
     /** More history exists above the oldest message shown. */
     val hasOlder: Boolean = false,
     val isLoadingOlder: Boolean = false,
 ) {
+    val canSaveName: Boolean
+        get() = renameDraft != null && renameDraft.isNotBlank() && !isNameTooLong
+    val isNameTooLong: Boolean get() = renameDraft.orEmpty().trim().length > ChatRepository.GROUP_TITLE_MAX_LENGTH
+
     /** First name of a member, for the line above their messages in a group. */
     fun senderName(userId: String?): String? = members.firstOrNull { it.id == userId }?.displayName?.substringBefore(' ')
 }
@@ -90,7 +101,8 @@ data class ConversationUiState(
  * mean that the person had the chat open.
  *
  * Sending is optimistic: the bubble appears at once as SENDING, turns SENT when the server stores it,
- * or FAILED with tap-to-retry. A retry reuses the same client id so the server cannot store it twice.
+ * QUEUED when there is no connection (the [MessageOutbox] sends it later), or FAILED with tap-to-retry
+ * when the server refused it. Every try uses the same client id so the server cannot store it twice.
  */
 @HiltViewModel
 class ConversationViewModel @Inject constructor(
@@ -98,6 +110,7 @@ class ConversationViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val chatRepository: ChatRepository,
     private val sendTextMessage: SendTextMessageUseCase,
+    private val outbox: MessageOutbox,
     private val playbackController: PlaybackController,
     private val clock: Clock,
 ) : ViewModel() {
@@ -137,6 +150,28 @@ class ConversationViewModel @Inject constructor(
 
     fun onDismissLeave() = _uiState.update { it.copy(isConfirmingLeave = false) }
 
+    // ---- rename (group owner) ------------------------------------------------------------------------
+
+    fun onRequestRename() = _uiState.update { if (it.canRename) it.copy(isMembersOpen = false, renameDraft = it.title) else it }
+
+    fun onRenameChange(value: String) = _uiState.update { if (it.renameDraft == null) it else it.copy(renameDraft = value) }
+
+    fun onDismissRename() = _uiState.update { it.copy(renameDraft = null) }
+
+    fun onConfirmRename() {
+        val state = _uiState.value
+        val name = state.renameDraft?.trim() ?: return
+        if (!state.canSaveName) return
+        _uiState.update { it.copy(renameDraft = null, sendError = null) }
+        if (name == state.title) return
+        viewModelScope.launch {
+            when (val result = chatRepository.renameGroup(conversationId, name)) {
+                is AppResult.Success -> _uiState.update { it.copy(title = name) }
+                is AppResult.Failure -> _uiState.update { it.copy(sendError = result.error) }
+            }
+        }
+    }
+
     fun onConfirmLeave() {
         _uiState.update { it.copy(isConfirmingLeave = false) }
         viewModelScope.launch {
@@ -149,11 +184,27 @@ class ConversationViewModel @Inject constructor(
 
     private suspend fun loadMembers() {
         chatRepository.getMembers(conversationId).getOrNull()?.let { list -> _uiState.update { it.copy(members = list) } }
+        if (_uiState.value.isGroup) {
+            chatRepository.getGroup(conversationId).getOrNull()?.let { group ->
+                _uiState.update { it.copy(title = group.title.ifBlank { it.title }, canRename = group.isOwner) }
+            }
+        }
     }
     val uiState: StateFlow<ConversationUiState> = _uiState.asStateFlow()
 
     private var myId: String? = null
     private val mergeMutex = Mutex()
+
+    // These sets are above init because the work started there uses them at once.
+
+    /** Client ids whose send this screen is waiting for; their bubbles follow that call, not the outbox. */
+    private val inFlight = mutableSetOf<String>()
+
+    /** Client ids that are done (sent or deleted). The outbox can report them once more, late. */
+    private val settled = mutableSetOf<String>()
+
+    /** Messages whose reaction is being saved. A refresh in that moment must not undo what is on screen. */
+    private val savingReactions = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
@@ -161,6 +212,7 @@ class ConversationViewModel @Inject constructor(
             _uiState.update { it.copy(myId = myId) }
             // Group: names above messages and the member list. Direct chat: the photo in the header.
             launch { loadMembers() }
+            launch { outbox.observe(conversationId).collect(::showUnsent) }
             load()
             chatRepository.observeNewMessages(conversationId).collect { message ->
                 merge(listOf(message))
@@ -182,6 +234,8 @@ class ConversationViewModel @Inject constructor(
     fun onVisible() {
         isVisible = true
         refresh()
+        // Back from "Add people", or the group changed while the app was away.
+        if (_uiState.value.isGroup && _uiState.value.members.isNotEmpty()) viewModelScope.launch { loadMembers() }
     }
 
     fun onHidden() {
@@ -213,9 +267,6 @@ class ConversationViewModel @Inject constructor(
     }
 
     // ---- reactions -----------------------------------------------------------------------------------
-
-    /** Messages whose reaction is being saved. A refresh in that moment must not undo what is on screen. */
-    private val savingReactions = mutableSetOf<String>()
 
     /** Sets my reaction, or removes it when I already reacted with [emoji]. */
     fun onReact(messageId: String, emoji: String) {
@@ -270,36 +321,74 @@ class ConversationViewModel @Inject constructor(
         send(pending, text)
     }
 
-    /** Tap on a FAILED bubble. */
+    /** Tap on a message that was not sent. */
     fun onRetrySend(localId: String) {
-        val failed = _uiState.value.messages.firstOrNull { it.id == localId && it.status == DeliveryStatus.FAILED } ?: return
-        val text = (failed.content as? MessageContent.Text)?.body ?: return
+        val unsent = unsentMessage(localId) ?: return
+        val text = (unsent.content as? MessageContent.Text)?.body ?: return
         replace(localId) { it.copy(status = DeliveryStatus.SENDING) }
-        send(failed, text)
+        _uiState.update { it.copy(sendError = null) }
+        send(unsent, text)
     }
+
+    /** Deletes a message that was not sent. */
+    fun onDiscard(localId: String) {
+        val clientId = unsentMessage(localId)?.clientId ?: return
+        settled += clientId
+        drop(clientId)
+        _uiState.update { it.copy(sendError = null) }
+        viewModelScope.launch { outbox.discard(clientId) }
+    }
+
+    private fun unsentMessage(localId: String): ThreadMessage? = _uiState.value.messages.firstOrNull {
+        it.id == localId && (it.status == DeliveryStatus.FAILED || it.status == DeliveryStatus.QUEUED)
+    }
+
+    private fun drop(clientId: String) =
+        _uiState.update { state -> state.copy(messages = state.messages.filterNot { it.clientId == clientId }) }
 
     private fun send(local: ThreadMessage, text: String) {
         val clientId = local.clientId ?: return
+        inFlight += clientId
         viewModelScope.launch {
-            when (val result = sendTextMessage(conversationId, text, clientId)) {
+            val result = sendTextMessage(conversationId, text, clientId)
+            inFlight -= clientId
+            when (result) {
                 is AppResult.Success -> {
+                    settled += clientId
                     // Realtime may have delivered the stored copy already; drop the local one either way.
-                    _uiState.update { state -> state.copy(messages = state.messages.filterNot { it.id == local.id }) }
-                    merge(listOf(result.data))
+                    drop(clientId)
+                    // Null: the server had it from an earlier try, so the thread has to be read again.
+                    result.data?.let { merge(listOf(it)) } ?: load()
                 }
                 is AppResult.Failure -> {
-                    // Sent already by an earlier attempt (unique client id): the next refresh shows it.
-                    if (result.error == AppError.Conflict) {
-                        _uiState.update { state -> state.copy(messages = state.messages.filterNot { it.id == local.id }) }
-                        load()
-                    } else {
-                        replace(local.id) { it.copy(status = DeliveryStatus.FAILED) }
-                        _uiState.update { it.copy(sendError = result.error) }
-                    }
+                    val waits = result.error.isTemporary
+                    replace(local.id) { it.copy(status = if (waits) DeliveryStatus.QUEUED else DeliveryStatus.FAILED) }
+                    // Without a connection the bubble says enough.
+                    if (result.error !is AppError.Network) _uiState.update { it.copy(sendError = result.error) }
                 }
             }
         }
     }
+
+    /** Brings the bubbles in line with the outbox: messages from an earlier visit, or sent meanwhile. */
+    private suspend fun showUnsent(unsent: List<UnsentMessage>) {
+        val rows = unsent.filter { it.clientId !in settled && it.clientId !in inFlight }.associateBy { it.clientId }
+        val shown = _uiState.value.messages.mapNotNull { it.clientId }.toSet()
+        val gone = shown - rows.keys - inFlight
+        settled += gone
+        _uiState.update { state ->
+            val kept = state.messages.filterNot { it.clientId in gone }.map { message ->
+                rows[message.clientId]?.let { message.copy(status = it.status()) } ?: message
+            }
+            val added = rows.values.filter { it.clientId !in shown }.map {
+                ThreadMessage("local-${it.clientId}", it.clientId, true, MessageContent.Text(it.body), it.writtenAt, it.status())
+            }
+            state.copy(messages = (kept + added).sortedWith(THREAD_ORDER))
+        }
+        if (gone.isNotEmpty()) load()
+    }
+
+    private fun UnsentMessage.status() = if (isRefused) DeliveryStatus.FAILED else DeliveryStatus.QUEUED
 
     private suspend fun load() {
         when (val result = chatRepository.getMessages(conversationId, PageRequest(limit = PAGE_SIZE))) {
@@ -338,7 +427,7 @@ class ConversationViewModel @Inject constructor(
                 byId[message.id] = if (existing != null && !statusesFromServer) existing else item
             }
             // Unsent messages carry the phone's time, so they stay at the bottom until the server dates them.
-            state.copy(messages = byId.values.sortedWith(compareByDescending<ThreadMessage> { it.clientId != null }.thenByDescending { it.sentAt }.thenByDescending { it.id }))
+            state.copy(messages = byId.values.sortedWith(THREAD_ORDER))
         }
     }
 
@@ -364,5 +453,9 @@ class ConversationViewModel @Inject constructor(
         const val ARG_OTHER_USER_ID = "otherUserId"
         const val ARG_IS_GROUP = "isGroup"
         private const val PAGE_SIZE = 50
+
+        /** Newest first, unsent messages before everything else. */
+        private val THREAD_ORDER =
+            compareByDescending<ThreadMessage> { it.clientId != null }.thenByDescending { it.sentAt }.thenByDescending { it.id }
     }
 }

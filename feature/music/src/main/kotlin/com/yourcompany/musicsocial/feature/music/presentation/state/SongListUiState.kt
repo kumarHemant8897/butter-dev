@@ -25,6 +25,9 @@ data class SongListUiState(
     /** A song waiting for "Remove from playlist?" confirmation. */
     val pendingRemoval: Song? = null,
     val isConfirmingDelete: Boolean = false,
+    /** Playlists only: the name and "Followers can see it" are being changed. */
+    val isEditing: Boolean = false,
+    val isSavingEdit: Boolean = false,
     /** The playlist was deleted; the screen goes back. */
     val isDeleted: Boolean = false,
     val actionError: AppError? = null,

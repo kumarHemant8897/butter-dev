@@ -1,5 +1,11 @@
 package com.yourcompany.musicsocial.core.testing.fake
 
+import com.yourcompany.musicsocial.core.domain.model.GroupInfo
+import com.yourcompany.musicsocial.core.domain.model.UnsentMessage
+import com.yourcompany.musicsocial.core.domain.repository.MessageOutbox
+import com.yourcompany.musicsocial.core.domain.result.isTemporary
+import com.yourcompany.musicsocial.core.domain.system.WelcomeState
+import kotlinx.coroutines.flow.map
 import com.yourcompany.musicsocial.core.domain.model.ArtistDetail
 import com.yourcompany.musicsocial.core.domain.model.ArtistProfile
 import com.yourcompany.musicsocial.core.domain.model.AuthState
@@ -627,6 +633,25 @@ class FakeChatRepository(private val meId: String = "me") : ChatRepository {
     override suspend fun getMembers(conversationId: String): AppResult<List<UserSummary>> =
         failWith?.let { AppResult.Failure(it) } ?: AppResult.Success(members[conversationId].orEmpty())
 
+    val groups: MutableMap<String, GroupInfo> = mutableMapOf()
+    val addedMembers = mutableListOf<Pair<String, List<String>>>()
+
+    override suspend fun getGroup(conversationId: String): AppResult<GroupInfo> =
+        failWith?.let { AppResult.Failure(it) } ?: groups[conversationId]?.let { AppResult.Success(it) } ?: AppResult.Failure(AppError.NotFound)
+
+    override suspend fun addMembers(conversationId: String, memberIds: List<String>): AppResult<Unit> {
+        failWith?.let { return AppResult.Failure(it) }
+        addedMembers += conversationId to memberIds
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun renameGroup(conversationId: String, title: String): AppResult<Unit> {
+        failWith?.let { return AppResult.Failure(it) }
+        val group = groups[conversationId]?.takeIf { it.isOwner } ?: return AppResult.Failure(AppError.Auth.Forbidden)
+        groups[conversationId] = group.copy(title = title.trim())
+        return AppResult.Success(Unit)
+    }
+
     override suspend fun leave(conversationId: String): AppResult<Unit> {
         failWith?.let { return AppResult.Failure(it) }
         left += conversationId
@@ -668,6 +693,23 @@ class FakePlaylistRepository(private val meId: String = "me") : PlaylistReposito
         return AppResult.Success(playlist)
     }
 
+    val reorders = mutableListOf<List<String>>()
+
+    override suspend fun updatePlaylist(playlistId: String, title: String, isPublic: Boolean): AppResult<Playlist> {
+        failWith?.let { return AppResult.Failure(it) }
+        val index = playlists.indexOfFirst { it.id == playlistId && it.ownerId == meId }
+        if (index < 0) return AppResult.Failure(AppError.NotFound)
+        playlists[index] = playlists[index].copy(title = title.trim(), isPublic = isPublic)
+        return AppResult.Success(playlists[index])
+    }
+
+    override suspend fun reorderSongs(playlistId: String, songIds: List<String>): AppResult<Unit> {
+        failWith?.let { return AppResult.Failure(it) }
+        reorders += songIds
+        songs[playlistId]?.sortBy { song -> songIds.indexOf(song.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+        return AppResult.Success(Unit)
+    }
+
     override suspend fun deletePlaylist(playlistId: String): AppResult<Unit> {
         failWith?.let { return AppResult.Failure(it) }
         playlists.removeAll { it.id == playlistId }
@@ -688,5 +730,54 @@ class FakePlaylistRepository(private val meId: String = "me") : PlaylistReposito
         songs[playlistId]?.removeAll { it.id == songId }
         refreshCount(playlistId)
         return AppResult.Success(Unit)
+    }
+}
+
+/** In-memory [MessageOutbox] that sends through [chats], with the same rules as the real one. */
+class FakeMessageOutbox(private val chats: ChatRepository) : MessageOutbox {
+    val rows = MutableStateFlow<List<UnsentMessage>>(emptyList())
+    var flushCount = 0
+
+    override val hasPending: Flow<Boolean> = rows.map { list -> list.any { !it.isRefused } }
+
+    override fun observe(conversationId: String): Flow<List<UnsentMessage>> =
+        rows.map { list -> list.filter { it.conversationId == conversationId } }
+
+    override suspend fun send(conversationId: String, body: String, clientMessageId: String): AppResult<Message?> {
+        val row = UnsentMessage(clientMessageId, conversationId, body, java.time.Instant.parse("2026-11-11T10:05:00Z"), isRefused = false)
+        rows.value = rows.value.filterNot { it.clientId == clientMessageId } + row
+        return deliver(row)
+    }
+
+    override suspend fun flush() {
+        flushCount++
+        rows.value.filterNot { it.isRefused }.forEach { deliver(it) }
+    }
+
+    private suspend fun deliver(row: UnsentMessage): AppResult<Message?> {
+        val result = chats.sendMessage(row.conversationId, OutgoingMessage.Text(row.body), row.clientId)
+        when {
+            result is AppResult.Success -> discard(row.clientId)
+            result is AppResult.Failure && !result.error.isTemporary ->
+                rows.value = rows.value.map { if (it.clientId == row.clientId) it.copy(isRefused = true) else it }
+        }
+        return result
+    }
+
+    override suspend fun discard(clientMessageId: String) {
+        rows.value = rows.value.filterNot { it.clientId == clientMessageId }
+    }
+
+    override suspend fun clear() {
+        rows.value = emptyList()
+    }
+}
+
+class FakeWelcomeState(pending: Boolean = false) : WelcomeState {
+    private val state = MutableStateFlow(pending)
+    override val isPending: Flow<Boolean> = state
+
+    override suspend fun setPending(pending: Boolean) {
+        state.value = pending
     }
 }
