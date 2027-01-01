@@ -61,6 +61,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.layout.height
+import com.yourcompany.musicsocial.core.ui.preview.previewString
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
 import com.yourcompany.musicsocial.core.designsystem.component.ArtworkTint
 import com.yourcompany.musicsocial.core.designsystem.component.CircleIconButton
@@ -552,7 +554,12 @@ private fun SongBubble(
 ) {
     val mine = message.isMine
     val song = shared.song
-    val playLabel = stringResource(if (isPlaying) R.string.chat_pause_song else R.string.chat_play_song, song.title)
+    val previews = LocalPreviewsEnabled.current
+    val playLabel = if (previews) {
+        stringResource(if (isPlaying) R.string.chat_pause_song else R.string.chat_play_song, song.title)
+    } else {
+        stringResource(R.string.chat_open_apple_music)
+    }
     Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Column(
             Modifier
@@ -565,7 +572,11 @@ private fun SongBubble(
                     onClickLabel = playLabel,
                     onLongClickLabel = stringResource(R.string.chat_react),
                     onLongClick = onLongPress,
-                    onClick = onPlay,
+                    onClick = {
+                        // Also selects the song, so it can be liked or saved on the song page.
+                        onPlay()
+                        if (!previews) song.appleMusicUrl?.let(onOpenUrl)
+                    },
                 )
                 .padding(Spacing.sm),
         ) {
@@ -582,17 +593,19 @@ private fun SongBubble(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.width(Spacing.sm))
-                Box(
-                    Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(if (isPlaying) AppIcons.Pause else AppIcons.Play),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(16.dp),
-                    )
+                if (previews) {
+                    Spacer(Modifier.width(Spacing.sm))
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(if (isPlaying) AppIcons.Pause else AppIcons.Play),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
             shared.comment?.let {
@@ -602,7 +615,7 @@ private fun SongBubble(
             // Apple's terms: the credit and a link to the song in Apple Music next to every preview.
             Spacer(Modifier.height(Spacing.xs))
             Text(
-                stringResource(R.string.chat_preview_credit),
+                previewString(R.string.chat_preview_credit, R.string.chat_apple_credit),
                 style = MaterialTheme.typography.labelSmall,
                 color = ButterTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = Spacing.xs),

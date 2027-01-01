@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.yourcompany.musicsocial.core.ui.preview.previewString
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
 import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.UserSummary
@@ -182,7 +184,7 @@ internal fun HomeScreen(
         if (hasPreviews) {
             item(key = "credit") {
                 Text(
-                    stringResource(R.string.home_preview_credit),
+                    previewString(R.string.home_preview_credit, R.string.home_apple_credit),
                     style = MaterialTheme.typography.labelMedium,
                     color = ButterTheme.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),
@@ -336,7 +338,7 @@ private fun ChartRow(song: Song, index: Int, state: HomeUiState, actions: HomeAc
             contentDescription = stringResource(if (isPlaying) R.string.home_pause else R.string.home_play, song.title),
             tint = MaterialTheme.colorScheme.primary,
             onClick = { actions.onChartSongClick(index) },
-        ),
+        ).takeIf { LocalPreviewsEnabled.current },
         // Apple's terms require a link to the song in Apple Music next to every preview.
         secondaryAction = song.externalUrl?.let { url ->
             RowAction(AppIcons.ArrowUpRight, stringResource(R.string.home_open_apple_music, song.title), onClick = { actions.onOpenUrl(url) })

@@ -49,6 +49,19 @@ class PlaybackQueue(
         return current
     }
 
+    /**
+     * Moves on when a song ends by itself. Only from one full song to another: Apple's previews may
+     * promote a song but not play one after the other. Null (and no move) when playback should stop.
+     */
+    fun nextAutomatically(): Song? {
+        val upcoming = when {
+            position < order.lastIndex -> position + 1
+            repeatMode == RepeatMode.ALL -> 0
+            else -> return null
+        }
+        return if (current.isFullLength && songs[order[upcoming]].isFullLength) next() else null
+    }
+
     /** The previous song; at the start of the queue it wraps only with [RepeatMode.ALL]. */
     fun previous(): Song {
         position = when {

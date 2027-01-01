@@ -9,6 +9,7 @@ import com.yourcompany.musicsocial.core.domain.model.Playlist
 import com.yourcompany.musicsocial.core.testing.fake.FakeLibraryRepository
 import com.yourcompany.musicsocial.core.testing.fake.FakePlaylistRepository
 import com.yourcompany.musicsocial.core.testing.fake.FakePlaybackController
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +42,17 @@ class PlayerViewModelTest {
         daily.failWith = AppError.Network.Unavailable
         viewModel.onToggleDailySong()
         assertEquals(AppError.Network.Unavailable, viewModel.libraryError.value)
+    }
+
+    @Test
+    fun `a full song has no similar list and asks for none`() = kotlinx.coroutines.test.runTest {
+        val full = song.copy(id = "audius:1", catalogRef = com.yourcompany.musicsocial.core.domain.model.CatalogRef("audius", "1"))
+        backgroundScope.launch { viewModel.similar.collect {} }
+        playback.play(listOf(full), 0)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(SimilarUi.Hidden, viewModel.similar.value)
+        assertEquals(emptyList<String>(), music.similarRequests)
     }
 
     @Test

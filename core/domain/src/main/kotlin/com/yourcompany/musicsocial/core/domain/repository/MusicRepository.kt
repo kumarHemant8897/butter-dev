@@ -18,10 +18,13 @@ interface MusicRepository {
     suspend fun searchSongs(query: String, page: PageRequest): AppResult<Page<Song>>
 
     /**
-     * Address of the 30-second preview audio for [songId]. Fetched fresh each time and never stored:
-     * the provider's terms allow streaming previews but not saving or caching them.
+     * Address of the audio for [songId]: a 30-second preview, or the whole song when
+     * [Song.isFullLength]. Never stored: the audio may be streamed but not saved or cached.
      */
     suspend fun getPreviewUrl(songId: String): AppResult<String>
+
+    /** Hand-picked songs that play in full. Empty when the build has them switched off. */
+    suspend fun getFullSongs(): AppResult<List<Song>>
 
     /** Most played songs in India right now, in chart order (at most [limit]). */
     suspend fun getTopSongs(limit: Int): AppResult<List<Song>>

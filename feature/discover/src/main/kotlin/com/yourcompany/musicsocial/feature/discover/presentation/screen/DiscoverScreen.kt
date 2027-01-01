@@ -21,6 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.platform.LocalUriHandler
+import com.yourcompany.musicsocial.core.ui.preview.previewString
+import com.yourcompany.musicsocial.core.ui.format.formatDuration
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.designsystem.component.LoadingIndicator
 import com.yourcompany.musicsocial.feature.discover.presentation.state.SearchState
 import androidx.compose.ui.Alignment
@@ -55,6 +58,7 @@ import com.yourcompany.musicsocial.feature.discover.presentation.state.DiscoverP
 import com.yourcompany.musicsocial.feature.discover.presentation.state.CommunityChart
 import com.yourcompany.musicsocial.core.domain.model.ArtistProfile
 import com.yourcompany.musicsocial.core.domain.model.Mix
+import com.yourcompany.musicsocial.core.domain.link.audiusUrl
 import com.yourcompany.musicsocial.core.domain.model.ChartGenre
 import com.yourcompany.musicsocial.core.domain.model.FollowStatus
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +97,7 @@ internal fun DiscoverRoute(
         onRetryPeople = viewModel::onRetryPeople,
         onSongClick = viewModel::onSongClick,
         onTopSongClick = viewModel::onTopSongClick,
+        onFullSongClick = viewModel::onFullSongClick,
         onRetrySearch = viewModel::onRetrySearch,
         onOpenUrl = uriHandler::openUri,
         onOpenSongList = onOpenSongList,
@@ -116,6 +121,7 @@ internal fun DiscoverScreen(
     modifier: Modifier = Modifier,
     onOpenProfile: (String) -> Unit = {},
     onFindPeople: () -> Unit = {},
+    onFullSongClick: (Int) -> Unit = {},
 ) {
     // Read here: the LazyColumn builder below is not composable.
     val chartTitle = stringResource(R.string.discover_chart_title)
@@ -171,13 +177,14 @@ internal fun DiscoverScreen(
                         contentDescription = stringResource(if (isPlaying) R.string.discover_pause_song else R.string.discover_play_preview, song.title),
                         tint = MaterialTheme.colorScheme.primary,
                         onClick = { onTopSongClick(index) },
-                    ),
+                    ).takeIf { LocalPreviewsEnabled.current },
                     secondaryAction = song.externalUrl?.let { url ->
                         RowAction(AppIcons.ArrowUpRight, stringResource(R.string.discover_open_apple_music, song.title), onClick = { onOpenUrl(url) })
                     },
                 )
             }
         }
+        fullSongsSection(state, onFullSongClick, onOpenUrl)
         state.communityChart?.let { community ->
             val title = communityTitle
             val open = { onOpenSongList(SongListRoute(kind = SongListKind.GENRE, title = title, id = community.genre.id)) }
@@ -330,6 +337,42 @@ private fun previewState() = DiscoverUiState(
     arePeopleSample = true,
     feelings = SampleData.feelings.map { Mix(it, it, null, null) },
 )
+
+/** Songs that play from start to end, with the credit and link to Audius their licence asks for. */
+private fun LazyListScope.fullSongsSection(state: DiscoverUiState, onSongClick: (Int) -> Unit, onOpenUrl: (String) -> Unit) {
+    if (state.fullSongs.isEmpty()) return
+    item(key = "full-title") { SectionHeader(stringResource(R.string.discover_section_full)) }
+    itemsIndexed(state.fullSongs, key = { _, song -> "full-${song.id}" }) { index, song ->
+        val isActive = song.id == state.activeSongId
+        val isPlaying = isActive && state.isActiveSongPlaying
+        SongRow(
+            title = song.title,
+            subtitle = stringResource(R.string.discover_full_subtitle, song.artistNames, formatDuration(song.durationMs)),
+            artworkUrl = song.artworkUrl,
+            tint = ArtworkTint.forKey(song.id),
+            isActive = isActive,
+            onClick = { onSongClick(index) },
+            action = RowAction(
+                icon = if (isPlaying) AppIcons.Pause else AppIcons.Play,
+                contentDescription = stringResource(if (isPlaying) R.string.discover_pause_song else R.string.discover_play_full, song.title),
+                tint = MaterialTheme.colorScheme.primary,
+                onClick = { onSongClick(index) },
+            ),
+            secondaryAction = song.audiusUrl?.let { url ->
+                RowAction(AppIcons.ArrowUpRight, stringResource(R.string.discover_open_audius, song.title), onClick = { onOpenUrl(url) })
+            },
+        )
+    }
+    item(key = "full-credit") {
+        Text(
+            stringResource(R.string.discover_full_credit),
+            style = MaterialTheme.typography.labelMedium,
+            color = ButterTheme.colors.textSecondary,
+            modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.sm),
+        )
+    }
+}
+
 /** Replaces the browse sections while the user is searching. */
 private fun LazyListScope.foundPeopleSection(state: DiscoverUiState, onOpenProfile: (String) -> Unit, onFindPeople: () -> Unit) {
     if (state.foundPeople.isEmpty()) return
@@ -399,7 +442,7 @@ private fun LazyListScope.searchSection(
                         ),
                         tint = MaterialTheme.colorScheme.primary,
                         onClick = { onSongClick(index) },
-                    ),
+                    ).takeIf { LocalPreviewsEnabled.current },
                     // Apple's terms require a link to the song in Apple Music next to every preview.
                     secondaryAction = song.externalUrl?.let { url ->
                         RowAction(
@@ -412,7 +455,7 @@ private fun LazyListScope.searchSection(
             }
             item(key = "search-credit") {
                 Text(
-                    stringResource(R.string.discover_preview_credit),
+                    previewString(R.string.discover_preview_credit, R.string.discover_apple_credit),
                     style = MaterialTheme.typography.labelMedium,
                     color = ButterTheme.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),

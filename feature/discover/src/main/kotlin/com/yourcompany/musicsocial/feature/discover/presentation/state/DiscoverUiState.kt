@@ -14,6 +14,8 @@ data class DiscoverUiState(
     val query: String = "",
     /** Top of the real India chart (shared with Home). */
     val topSongs: List<Song> = emptyList(),
+    /** Songs that play in full (Audius). Empty when switched off or not loaded: the section is then hidden. */
+    val fullSongs: List<Song> = emptyList(),
     /** The live Bollywood chart: what listeners in India are playing most. */
     val communityChart: CommunityChart? = null,
     /** Lead artists of the India chart, in chart order. */

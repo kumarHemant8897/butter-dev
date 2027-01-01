@@ -60,7 +60,7 @@ data class ShareUi(
 
 /** "More like this" under the player. */
 sealed interface SimilarUi {
-    /** Nothing is playing. */
+    /** Nothing is playing, or a full song that has no similar list. */
     data object Hidden : SimilarUi
 
     data object Loading : SimilarUi
@@ -100,7 +100,8 @@ class PlayerViewModel @Inject constructor(
         similarRetries,
     ) { song, _ -> song }
         .flatMapLatest { song ->
-            if (song == null) {
+            // Similar songs come from Apple's charts, which know nothing about full songs from Audius.
+            if (song == null || song.isFullLength) {
                 flowOf<SimilarUi>(SimilarUi.Hidden)
             } else {
                 flow<SimilarUi> {

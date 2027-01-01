@@ -4,6 +4,8 @@
          music plays. Media notifications are exempt from the POST_NOTIFICATIONS prompt. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Keeps full songs loading while the screen is off; held only while playing. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application>
         <!-- Exported so system UI (lock screen, notification, Bluetooth, Android Auto) can control

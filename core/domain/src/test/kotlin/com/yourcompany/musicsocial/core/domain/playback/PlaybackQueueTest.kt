@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.core.domain.playback
 
+import com.yourcompany.musicsocial.core.domain.model.CatalogRef
 import com.yourcompany.musicsocial.core.domain.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +23,29 @@ class PlaybackQueueTest {
         assertEquals("c", queue.next()?.id)
         assertNull(queue.next())
         assertEquals("c", queue.current.id)
+    }
+
+    private fun fullSong(id: String) = song(id).copy(catalogRef = CatalogRef(CatalogRef.AUDIUS, id))
+
+    @Test
+    fun `full songs play on by themselves until the list ends`() {
+        val queue = PlaybackQueue(listOf(fullSong("a"), fullSong("b")), startIndex = 0)
+
+        assertEquals("b", queue.nextAutomatically()?.id)
+        assertNull(queue.nextAutomatically())
+        queue.repeatMode = RepeatMode.ALL
+        assertEquals("a", queue.nextAutomatically()?.id)
+    }
+
+    @Test
+    fun `previews never start or continue by themselves`() {
+        val previews = PlaybackQueue(songs, startIndex = 0, repeatMode = RepeatMode.ALL)
+        val fullThenPreview = PlaybackQueue(listOf(fullSong("a"), song("b")), startIndex = 0)
+
+        assertNull(previews.nextAutomatically())
+        assertEquals("a", previews.current.id)
+        assertNull(fullThenPreview.nextAutomatically())
+        assertEquals("a", fullThenPreview.current.id)
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.yourcompany.musicsocial.di
 
+import com.yourcompany.musicsocial.core.domain.playback.FullSongSettings
+import com.yourcompany.musicsocial.core.domain.playback.PreviewSettings
 import com.yourcompany.musicsocial.BuildConfig
 import com.yourcompany.musicsocial.core.domain.link.InviteLinks
 import com.yourcompany.musicsocial.core.domain.link.PrivacyPolicy
@@ -23,6 +25,13 @@ object AppModule {
 
     @Provides
     fun providePrivacyPolicy(): PrivacyPolicy = PrivacyPolicy(BuildConfig.PRIVACY_POLICY_URL)
+
+    @Provides
+    fun providePreviewSettings(): PreviewSettings = PreviewSettings(BuildConfig.PREVIEWS_ENABLED)
+
+    /** Full songs need the audio player, which builds without previews do not have. */
+    @Provides
+    fun provideFullSongSettings(): FullSongSettings = FullSongSettings(BuildConfig.FULL_SONGS_ENABLED && BuildConfig.PREVIEWS_ENABLED)
 
     @Provides
     @Singleton

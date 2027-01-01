@@ -72,4 +72,6 @@
     <string name="chat_open_apple_music">Open in Apple Music</string>
     <string name="chat_shared_playlist">Shared a playlist</string>
     <string name="chat_too_long">Messages can be up to 4000 characters.</string>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="chat_apple_credit">Song details from Apple Music</string>
 </resources>

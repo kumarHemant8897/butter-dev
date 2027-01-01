@@ -58,6 +58,20 @@ class DiscoverViewModelTest {
         assertTrue(viewModel.uiState.value.foundPeople.isEmpty())
     }
 
+    @Test
+    fun `full songs load and play as one list, and a second tap pauses`() {
+        music.fullSongs = listOf(song("1"), song("2"))
+        val viewModel = signedInViewModel()
+
+        assertEquals(music.fullSongs, viewModel.uiState.value.fullSongs)
+        viewModel.onFullSongClick(1)
+
+        viewModel.onFullSongClick(1)
+
+        assertEquals(music.fullSongs to 1, playback.playRequests.single())
+        assertEquals(1, playback.toggleCount)
+    }
+
     // ---- people ------------------------------------------------------------------------------
 
     @Test

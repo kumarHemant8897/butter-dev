@@ -35,4 +35,11 @@
     <string name="discover_pause_song">Pause %1$s</string>
     <string name="discover_open_apple_music">Open %1$s in Apple Music</string>
     <string name="discover_preview_credit">30-second previews provided courtesy of iTunes. Listen to the full songs in Apple Music.</string>
+    <string name="discover_section_full">Full songs</string>
+    <string name="discover_full_subtitle">%1$s · %2$s</string>
+    <string name="discover_play_full">Play %1$s in full</string>
+    <string name="discover_open_audius">Open %1$s on Audius</string>
+    <string name="discover_full_credit">Whole songs from artists on Audius, streamed under the Audius Open Music License.</string>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="discover_apple_credit">Charts, song details and artwork come from Apple Music.</string>
 </resources>

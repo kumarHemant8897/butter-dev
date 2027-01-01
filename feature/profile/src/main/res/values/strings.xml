@@ -155,4 +155,9 @@
         <item quantity="one">%1$d song in common</item>
         <item quantity="other">%1$d songs in common</item>
     </plurals>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="profile_apple_credit">Charts, song details and artwork come from Apple Music.</string>
+    <string name="profile_playlists_empty_no_preview">Make a playlist, then add songs to it from a song\'s page.</string>
+    <string name="profile_liked_empty_no_preview">Tap the heart on a song\'s page to like it. Your followers see your likes here.</string>
+    <string name="profile_saved_empty_no_preview">Tap save on a song\'s page to keep it for later.</string>
 </resources>

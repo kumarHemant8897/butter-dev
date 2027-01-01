@@ -36,7 +36,22 @@ Only Apple can settle the unclear rows. Open the page above, choose **Support > 
 
 - **Apple says yes:** save the reply and continue.
 - **Apple asks for a change:** make it before the public launch.
-- **Apple says no, or nothing after two weeks:** do not assume yes. The safe version of Butter keeps search, chat and sharing with links to Apple Music, and removes preview playback. Ask a lawyer if previews are essential.
+- **Apple says no, or nothing after two weeks:** do not assume yes. Build the version without previews (below). Ask a lawyer if previews are essential.
+
+### The version without previews
+
+Set this in `local.properties` and build as usual. Leave it out, or use `true`, to keep previews.
+
+```properties
+PREVIEWS_ENABLED=false
+```
+
+- No sound is requested or played. Play buttons, the seek bar, shuffle and repeat are hidden.
+- The Player tab becomes "Song": choose a song to like, save, share or post it. Songs open in Apple Music.
+- A story shows the song for the same time as before, without sound.
+- Charts, search and artwork still come from Apple, so Apple's answer about artwork matters here too.
+
+Before publishing that version, take the preview wording out of [STORE_LISTING.md](STORE_LISTING.md) ("play 30-second previews", "play it right there", and the line that says what Butter plays) and take new screenshots.
 
 ## 2. Search limit
 

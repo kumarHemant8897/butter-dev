@@ -27,6 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
+import com.yourcompany.musicsocial.core.ui.preview.previewString
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
 import com.yourcompany.musicsocial.core.designsystem.component.ArtworkTint
 import com.yourcompany.musicsocial.core.designsystem.component.SeekBar
@@ -58,6 +60,7 @@ fun MiniPlayer(
     onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val previews = LocalPreviewsEnabled.current
     Column(
         modifier
             .fillMaxWidth()
@@ -72,7 +75,7 @@ fun MiniPlayer(
                 Modifier
                     .weight(1f)
                     .clip(AppShapes.Artwork)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.mini_player_open), onClick = onOpenPlayer),
+                    .clickable(role = Role.Button, onClickLabel = previewString(R.string.mini_player_open, R.string.mini_player_open_song), onClick = onOpenPlayer),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Artwork(artworkUrl, null, AppShapes.Artwork, ArtworkTint.forKey(tintKey), Modifier.size(42.dp), fallbackIcon = null)
@@ -88,32 +91,38 @@ fun MiniPlayer(
                     )
                 }
             }
-            ControlButton(AppIcons.SkipPrevious, stringResource(R.string.mini_player_previous), onPrevious)
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                if (isLoading) {
-                    CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                } else {
-                    ControlButton(
-                        icon = if (isPlaying) AppIcons.Pause else AppIcons.Play,
-                        contentDescription = stringResource(if (isPlaying) R.string.mini_player_pause else R.string.mini_player_play),
-                        onClick = onTogglePlay,
-                        tint = MaterialTheme.colorScheme.primary,
-                        iconSize = 26,
-                    )
+            if (previews) {
+                ControlButton(AppIcons.SkipPrevious, stringResource(R.string.mini_player_previous), onPrevious)
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    if (isLoading) {
+                        CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
+                    } else {
+                        ControlButton(
+                            icon = if (isPlaying) AppIcons.Pause else AppIcons.Play,
+                            contentDescription = stringResource(if (isPlaying) R.string.mini_player_pause else R.string.mini_player_play),
+                            onClick = onTogglePlay,
+                            tint = MaterialTheme.colorScheme.primary,
+                            iconSize = 26,
+                        )
+                    }
                 }
+                ControlButton(AppIcons.SkipNext, stringResource(R.string.mini_player_next), onNext, enabled = hasNext)
             }
-            ControlButton(AppIcons.SkipNext, stringResource(R.string.mini_player_next), onNext, enabled = hasNext)
         }
-        SeekBar(
-            progress = progress,
-            onSeek = onSeek,
-            contentDescription = stringResource(R.string.mini_player_position),
-            enabled = !isLoading,
-            touchHeight = 20.dp,
-            lineWidth = 2.5.dp,
-            thumbRadius = 4.5.dp,
-            modifier = Modifier.padding(end = Spacing.xs),
-        )
+        if (previews) {
+            SeekBar(
+                progress = progress,
+                onSeek = onSeek,
+                contentDescription = stringResource(R.string.mini_player_position),
+                enabled = !isLoading,
+                touchHeight = 20.dp,
+                lineWidth = 2.5.dp,
+                thumbRadius = 4.5.dp,
+                modifier = Modifier.padding(end = Spacing.xs),
+            )
+        } else {
+            Spacer(Modifier.size(Spacing.sm))
+        }
     }
 }
 

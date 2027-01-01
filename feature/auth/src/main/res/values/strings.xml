@@ -55,4 +55,6 @@
     <string name="welcome_share">Send it in a chat, or make it your song of the day for 24 hours.</string>
     <string name="welcome_find_friends">Find friends</string>
     <string name="welcome_explore">Look around first</string>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="welcome_listen_no_preview">See the charts in India, search for songs, and open them in Apple Music.</string>
 </resources>

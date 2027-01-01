@@ -28,6 +28,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yourcompany.musicsocial.core.ui.preview.previewString
 import com.yourcompany.musicsocial.core.designsystem.component.CircleIconButton
 import com.yourcompany.musicsocial.core.designsystem.component.LoadingIndicator
 import com.yourcompany.musicsocial.core.designsystem.component.LoadingView
@@ -281,7 +282,7 @@ private fun Content(state: UserProfileUiState.Content, contentPadding: PaddingVa
                 )
                 item(key = "credit") {
                     Text(
-                        stringResource(R.string.profile_preview_credit),
+                        previewString(R.string.profile_preview_credit, R.string.profile_apple_credit),
                         style = MaterialTheme.typography.labelMedium,
                         color = ButterTheme.colors.textSecondary,
                         modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),

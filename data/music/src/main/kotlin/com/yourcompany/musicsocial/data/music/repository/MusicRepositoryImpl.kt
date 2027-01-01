@@ -17,6 +17,8 @@ import com.yourcompany.musicsocial.core.domain.result.map
 import com.yourcompany.musicsocial.core.domain.model.Mix
 import com.yourcompany.musicsocial.core.domain.model.MixDetail
 import com.yourcompany.musicsocial.core.domain.model.SimilarSongs
+import com.yourcompany.musicsocial.data.music.datasource.AudiusSongDataSource
+import com.yourcompany.musicsocial.data.music.datasource.FullSongDataSource
 import com.yourcompany.musicsocial.data.music.datasource.ItunesGenres
 import com.yourcompany.musicsocial.data.music.datasource.MixRemoteDataSource
 import com.yourcompany.musicsocial.data.music.datasource.MusicRemoteDataSource
@@ -45,6 +47,7 @@ import kotlin.coroutines.cancellation.CancellationException
 internal class MusicRepositoryImpl @Inject constructor(
     private val remote: MusicRemoteDataSource,
     private val mixRemote: MixRemoteDataSource,
+    private val fullSongRemote: FullSongDataSource,
     private val songDao: SongDao,
     private val clock: Clock,
     private val logger: AppLogger,
@@ -100,6 +103,7 @@ internal class MusicRepositoryImpl @Inject constructor(
     private val previewUrls = ConcurrentHashMap<String, Pair<Long, String>>()
 
     override suspend fun getPreviewUrl(songId: String): AppResult<String> {
+        if (songId.startsWith(AudiusSongDataSource.ID_PREFIX)) return fullSongRemote.getStreamUrl(songId)
         previewUrls[songId]?.let { (fetchedAt, url) -> if (isRecent(fetchedAt)) return AppResult.Success(url) }
         return remote.getPreviewUrl(songId).map { url -> url.also { rememberPreviewUrl(songId, it) } }
     }
@@ -110,6 +114,15 @@ internal class MusicRepositoryImpl @Inject constructor(
     }
 
     private fun isRecent(fetchedAt: Long): Boolean = clock.millis() - fetchedAt < CHART_TTL.toMillis()
+
+    @Volatile private var fullSongs: Pair<Long, List<Song>>? = null
+
+    override suspend fun getFullSongs(): AppResult<List<Song>> {
+        fullSongs?.let { (fetchedAt, songs) -> if (isRecent(fetchedAt)) return AppResult.Success(songs) }
+        return fullSongRemote.getSongs().map { dtos ->
+            dtos.map { it.toDomain() }.also { if (it.isNotEmpty()) fullSongs = clock.millis() to it }
+        }.orOlder(fullSongs?.second)
+    }
 
     /** Last chart and when it was fetched. Home and Discover share it, and it keeps under the provider's rate limit. */
     @Volatile private var chart: Pair<Long, List<Song>>? = null

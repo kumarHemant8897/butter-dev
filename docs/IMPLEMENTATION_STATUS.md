@@ -24,6 +24,18 @@ Only things that were actually done and checked are marked as done.
 | Home greeting | Uses the signed-in user's real first name |
 | Secret scan (end of Phase 1) | No keys or tokens in source; `local.properties` is git-ignored. **Not re-run after Phase 2** |
 
+## Full songs from Audius (test version, not released)
+
+- Discover has a "Full songs" section with six hand-picked songs that play from start to end and continue to the next one. Apple's previews still stop after each song.
+- `AudiusSongDataSource` lists and plays only the ids in `TRACK_IDS`: anyone can upload to Audius, including songs they do not own. The picks are originals on verified accounts, but **ownership is not proven**; confirm it before a public release.
+- Full songs can only be played for now: like, playlists, sharing and song of the day are hidden for them, because other people's apps could not play them.
+- The Player shows the artist, a rights and licence notice, and links to Audius and the Open Music License.
+- `FULL_SONGS_ENABLED` in `local.properties` switches it. Default: on in dev builds, off in prod builds. Needs `PREVIEWS_ENABLED`.
+- Covers sit on many independent Audius servers and some are down, so the app uses the first one that answers.
+- Checked on 31 December 2026: 273 unit tests pass. On a phone (motorola edge 60 fusion, Android 17, hosted server): the section and all six covers show, a song plays past 30 seconds to its end, tapping and dragging the bar seek, the next song starts by itself, and music keeps playing with the screen off. **Not confirmed:** the next song starting while the screen stays off.
+- To test against the hosted server, build `assembleProdDebug` with the environment variable `FULL_SONGS_ENABLED=true`. The dev build needs the local Supabase server running.
+- Before a public release: read Audius's API Terms, add social features and a way to block a song without an app update, and update the store text and privacy policy.
+
 ## Implemented
 
 - Phase 1 foundation: Gradle multi-module project, Afterglow design system (colours, Inter font, Lucide icons, components), navigation shell, logging with redaction, `AppResult`/`AppError`, Room cache, DataStore, build-time secrets (build rejects service_role keys).

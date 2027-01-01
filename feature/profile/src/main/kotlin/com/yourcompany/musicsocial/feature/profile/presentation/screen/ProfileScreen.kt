@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.platform.LocalContext
+import com.yourcompany.musicsocial.core.ui.preview.previewString
 import com.yourcompany.musicsocial.core.ui.share.shareText
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -293,7 +294,7 @@ private fun ProfileContent(
             )
             item(key = "credit") {
                 Text(
-                    stringResource(R.string.profile_preview_credit),
+                    previewString(R.string.profile_preview_credit, R.string.profile_apple_credit),
                     style = MaterialTheme.typography.labelMedium,
                     color = ButterTheme.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),

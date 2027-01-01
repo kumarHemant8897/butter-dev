@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.res.pluralStringResource
+import com.yourcompany.musicsocial.core.ui.preview.previewString
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.domain.link.appleMusicUrl
 import com.yourcompany.musicsocial.core.domain.model.Playlist
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +65,7 @@ internal fun LazyListScope.librarySections(
         if (lists.playlists.isEmpty()) {
             item(key = "playlists-empty") {
                 Text(
-                    stringResource(R.string.profile_playlists_empty_own),
+                    previewString(R.string.profile_playlists_empty_own, R.string.profile_playlists_empty_no_preview),
                     style = MaterialTheme.typography.bodySmall,
                     color = ButterTheme.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
@@ -90,7 +92,7 @@ internal fun LazyListScope.librarySections(
         if (songs.isEmpty()) {
             item(key = "lib-empty-$kind") {
                 Text(
-                    stringResource(emptyCopy(kind, isOwn)),
+                    stringResource(emptyCopy(kind, isOwn, LocalPreviewsEnabled.current)),
                     style = MaterialTheme.typography.bodySmall,
                     color = ButterTheme.colors.textSecondary,
                     modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
@@ -103,9 +105,9 @@ internal fun LazyListScope.librarySections(
     }
 }
 
-private fun emptyCopy(kind: LibraryKind, isOwn: Boolean): Int = when (kind) {
-    LibraryKind.LIKED -> if (isOwn) R.string.profile_liked_empty_own else R.string.profile_liked_empty_other
-    LibraryKind.SAVED -> if (isOwn) R.string.profile_saved_empty_own else R.string.profile_saved_empty_other
+private fun emptyCopy(kind: LibraryKind, isOwn: Boolean, previews: Boolean): Int = when (kind) {
+    LibraryKind.LIKED -> if (!isOwn) R.string.profile_liked_empty_other else if (previews) R.string.profile_liked_empty_own else R.string.profile_liked_empty_no_preview
+    LibraryKind.SAVED -> if (!isOwn) R.string.profile_saved_empty_other else if (previews) R.string.profile_saved_empty_own else R.string.profile_saved_empty_no_preview
 }
 
 @Composable
@@ -124,7 +126,7 @@ private fun LibrarySongRow(song: Song, lists: LibraryLists, onClick: () -> Unit,
             contentDescription = stringResource(if (isPlaying) R.string.profile_pause else R.string.profile_play, song.title),
             tint = MaterialTheme.colorScheme.primary,
             onClick = onClick,
-        ),
+        ).takeIf { LocalPreviewsEnabled.current },
         // Apple's terms require a link to the song in Apple Music next to every preview.
         secondaryAction = song.appleMusicUrl?.let { url ->
             RowAction(AppIcons.ArrowUpRight, stringResource(R.string.profile_open_apple_music, song.title), onClick = { onOpenUrl(url) })

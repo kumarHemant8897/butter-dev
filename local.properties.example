@@ -20,6 +20,12 @@ SUPABASE_ANON_KEY=YOUR-DEV-PUBLISHABLE-OR-ANON-KEY
 PROD_SUPABASE_URL=
 PROD_SUPABASE_ANON_KEY=
 
+# Optional, default true. false builds the app without Apple's 30-second previews: songs open in Apple Music.
+# PREVIEWS_ENABLED=false
+
+# Optional. Full songs from Audius in Discover (testing). Default: true in dev builds, false in prod builds.
+# FULL_SONGS_ENABLED=false
+
 # Optional: https address where web/invite/index.html is hosted. Makes invites tappable links.
 # INVITE_WEB_URL=https://example.com/invite
 

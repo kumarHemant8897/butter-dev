@@ -12,6 +12,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.CompositionLocalProvider
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.datastore.AppPreferencesDataSource
 import com.yourcompany.musicsocial.core.datastore.ThemeMode
 import com.yourcompany.musicsocial.core.designsystem.theme.ButterTheme
@@ -47,7 +49,9 @@ class MainActivity : ComponentActivity() {
             }
 
             ButterTheme(darkTheme = darkTheme) {
-                ButterApp(appViewModel)
+                CompositionLocalProvider(LocalPreviewsEnabled provides BuildConfig.PREVIEWS_ENABLED) {
+                    ButterApp(appViewModel)
+                }
             }
         }
     }

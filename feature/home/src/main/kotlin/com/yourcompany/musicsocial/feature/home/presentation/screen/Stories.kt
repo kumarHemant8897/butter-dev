@@ -66,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.yourcompany.musicsocial.core.ui.preview.previewString
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
 import com.yourcompany.musicsocial.core.designsystem.component.ArtworkTint
 import com.yourcompany.musicsocial.core.designsystem.component.CircleIconButton
@@ -138,7 +139,7 @@ internal fun StoriesRow(state: StoriesUiState, actions: StoryActions, modifier: 
         AlertDialog(
             onDismissRequest = { isHelpOpen = false },
             title = { Text(stringResource(R.string.story_help_title)) },
-            text = { Text(stringResource(R.string.story_help_message)) },
+            text = { Text(previewString(R.string.story_help_message, R.string.story_help_message_no_preview)) },
             confirmButton = {
                 TextButton(onClick = {
                     isHelpOpen = false
@@ -320,7 +321,7 @@ internal fun StoryPlayer(state: StoryPlayerState, actions: StoryActions, modifie
                 )
                 // Apple's terms: the credit and a link to the song next to every preview.
                 Text(
-                    stringResource(R.string.story_preview_credit),
+                    previewString(R.string.story_preview_credit, R.string.home_apple_credit),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.75f),
                     textAlign = TextAlign.Center,

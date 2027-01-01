@@ -33,4 +33,7 @@
     <string name="music_open_apple_music">Open %1$s in Apple Music</string>
     <string name="music_empty">No songs here right now. Try again later.</string>
     <string name="music_preview_credit">30-second previews provided courtesy of iTunes. Listen to the full songs in Apple Music.</string>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="music_apple_credit">Charts, song details and artwork come from Apple Music.</string>
+    <string name="music_playlist_empty_no_preview">No songs yet. Open a song\'s page and tap the playlist button to add it.</string>
 </resources>

@@ -53,12 +53,22 @@ android {
     // Optional https address of the hosted web/privacy page. Without it the app shows no privacy link.
     defaultConfig.buildConfigField("String", "PRIVACY_POLICY_URL", quoted(secret("PRIVACY_POLICY_URL")))
 
+    // Off: the app never plays Apple's 30-second previews and opens songs in Apple Music instead.
+    val previews = secret("PREVIEWS_ENABLED").ifEmpty { "true" }
+    if (previews != "true" && previews != "false") throw GradleException("PREVIEWS_ENABLED must be true or false, not \"$previews\".")
+    defaultConfig.buildConfigField("boolean", "PREVIEWS_ENABLED", previews)
+
+    // Full songs from Audius. TESTING ONLY: on in dev builds, off in prod builds unless switched on here.
+    val fullSongs = secret("FULL_SONGS_ENABLED")
+    if (fullSongs !in setOf("", "true", "false")) throw GradleException("FULL_SONGS_ENABLED must be true or false, not \"$fullSongs\".")
+
     flavorDimensions += "environment"
     productFlavors {
         create("dev") {
             dimension = "environment"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            buildConfigField("boolean", "FULL_SONGS_ENABLED", fullSongs.ifEmpty { "true" })
             val url = secret("SUPABASE_URL")
             val key = secret("SUPABASE_ANON_KEY")
             requirePublishableKey("SUPABASE_ANON_KEY", key)
@@ -67,6 +77,7 @@ android {
         }
         create("prod") {
             dimension = "environment"
+            buildConfigField("boolean", "FULL_SONGS_ENABLED", fullSongs.ifEmpty { "false" })
             val url = secret("PROD_SUPABASE_URL")
             val key = secret("PROD_SUPABASE_ANON_KEY")
             requirePublishableKey("PROD_SUPABASE_ANON_KEY", key)

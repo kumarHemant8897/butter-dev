@@ -50,4 +50,7 @@
     <string name="home_chart_empty">The chart is empty right now. Try again later.</string>
     <string name="home_retry">Try again</string>
     <string name="home_preview_credit">30-second previews provided courtesy of iTunes. Listen to the full songs in Apple Music.</string>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="home_apple_credit">Charts, song details and artwork come from Apple Music.</string>
+    <string name="story_help_message_no_preview">Choose a song, then tap “Song of the day” on its page. Your followers see it as a story for 24 hours, and you can see who watched it.</string>
 </resources>

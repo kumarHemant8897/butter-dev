@@ -166,6 +166,11 @@ class FakeMusicRepository(var searchResults: List<Song> = emptyList()) : MusicRe
     override suspend fun getPreviewUrl(songId: String): AppResult<String> =
         failWith?.let { AppResult.Failure(it) } ?: AppResult.Success("https://audio.example/$songId.m4a")
 
+    var fullSongs: List<Song> = emptyList()
+
+    override suspend fun getFullSongs(): AppResult<List<Song>> =
+        failWith?.let { AppResult.Failure(it) } ?: AppResult.Success(fullSongs)
+
     var topSongs: List<Song> = emptyList()
     var topSongsRequests = 0
         private set

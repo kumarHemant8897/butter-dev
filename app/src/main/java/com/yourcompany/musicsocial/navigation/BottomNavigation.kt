@@ -13,6 +13,8 @@ import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.yourcompany.musicsocial.R
+import com.yourcompany.musicsocial.core.ui.preview.previewString
 import com.yourcompany.musicsocial.core.designsystem.component.BottomNavItem
 import com.yourcompany.musicsocial.core.designsystem.component.BottomNavigationBar
 import kotlinx.collections.immutable.toImmutableList
@@ -26,7 +28,9 @@ fun AppBottomNavigation(navController: NavHostController, modifier: Modifier = M
     // from highlighted.
     val selected = remember(backStackEntry) { current ?: navController.tabBelow() }
 
-    val labels = Screen.entries.map { stringResource(it.label) }
+    val labels = Screen.entries.map { screen ->
+        if (screen == Screen.PLAYER) previewString(screen.label, R.string.nav_song) else stringResource(screen.label)
+    }
     val items = remember(labels) {
         Screen.entries.mapIndexed { index, screen ->
             BottomNavItem(label = labels[index], icon = screen.icon)

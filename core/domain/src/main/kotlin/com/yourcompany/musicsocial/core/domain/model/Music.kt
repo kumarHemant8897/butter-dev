@@ -20,6 +20,9 @@ data class Song(
     val genre: String? = null,
 ) {
     val artistNames: String get() = artists.joinToString(", ") { it.name }
+
+    /** The whole song can be played, not only a preview. */
+    val isFullLength: Boolean get() = catalogRef?.provider == CatalogRef.AUDIUS
 }
 
 /**
@@ -58,7 +61,11 @@ data class Artist(
 data class CatalogRef(
     val provider: String,
     val externalId: String,
-)
+) {
+    companion object {
+        const val AUDIUS = "audius"
+    }
+}
 
 /** An artist as shown on artist chips and artist pages. [imageUrl] is album art: the catalogue has no artist photos. */
 data class ArtistProfile(

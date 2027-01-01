@@ -1,5 +1,6 @@
 package com.yourcompany.musicsocial.core.designsystem.theme
 
+import androidx.compose.foundation.text.LocalAutofillHighlightBrush
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -8,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 
 private val DarkColorScheme: ColorScheme = darkColorScheme(
     primary = Palette.Violet,
@@ -63,6 +66,9 @@ private val LightColorScheme: ColorScheme = lightColorScheme(
     outlineVariant = Palette.LightDivider,
 )
 
+/** Compose marks autofilled fields with a yellow box with square corners, which clashes with the fields here. */
+private val NoAutofillHighlight = SolidColor(Color.Transparent)
+
 private val LocalExtendedColors = staticCompositionLocalOf { DarkExtendedColors }
 
 /**
@@ -75,7 +81,10 @@ fun ButterTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalExtendedColors provides if (darkTheme) DarkExtendedColors else LightExtendedColors) {
+    CompositionLocalProvider(
+        LocalExtendedColors provides if (darkTheme) DarkExtendedColors else LightExtendedColors,
+        LocalAutofillHighlightBrush provides NoAutofillHighlight,
+    ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
             typography = ButterTypography,

@@ -54,4 +54,6 @@
 
     <string name="share_song_text">%1$s by %2$s</string>
     <string name="share_card_brand">Found on Butter</string>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="mini_player_open_song">Open song page</string>
 </resources>

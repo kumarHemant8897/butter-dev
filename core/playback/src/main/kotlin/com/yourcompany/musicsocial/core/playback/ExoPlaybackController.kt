@@ -44,7 +44,7 @@ import javax.inject.Singleton
  * Everything runs on the main thread (ExoPlayer requires it): public methods hop there with
  * [scope], and player callbacks arrive there.
  *
- * Preview rules (provider terms): audio is streamed only, never saved (no disk cache is configured).
+ * Provider terms: audio is streamed only, never saved (no disk cache is configured).
  * Playback continues in the background through [PlaybackService], which also provides the media
  * notification and lock-screen controls.
  */
@@ -252,6 +252,8 @@ internal class ExoPlaybackController @Inject constructor(
             /* handleAudioFocus = */ true,
         )
         .setHandleAudioBecomingNoisy(true)
+        // Full songs load as they play, so the phone must stay awake with the screen off.
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()
         .also {
             it.addListener(listener)
@@ -291,6 +293,7 @@ internal class ExoPlaybackController @Inject constructor(
                 player.seekTo(0)
                 player.play()
             }
+            q.nextAutomatically() != null -> loadCurrent()
             else -> {
                 // Apple allows previews to promote a song, not as a stream of music, so the next one
                 // waits for a tap. Rewind so pressing play starts this one again.

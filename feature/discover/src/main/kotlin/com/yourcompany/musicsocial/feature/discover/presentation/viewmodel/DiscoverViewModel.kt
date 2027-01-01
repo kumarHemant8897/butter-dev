@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yourcompany.musicsocial.core.domain.model.AuthState
 import com.yourcompany.musicsocial.core.domain.model.PageRequest
+import com.yourcompany.musicsocial.core.domain.model.Song
 import com.yourcompany.musicsocial.core.domain.model.UserProfile
 import com.yourcompany.musicsocial.core.domain.playback.PlaybackController
 import com.yourcompany.musicsocial.core.domain.repository.AuthRepository
@@ -96,6 +97,7 @@ class DiscoverViewModel @Inject constructor(
 
     private var chartJob: Job? = null
     private var communityJob: Job? = null
+    private var fullSongsJob: Job? = null
     private var mixesJob: Job? = null
 
     /**
@@ -114,6 +116,11 @@ class DiscoverViewModel @Inject constructor(
                 musicRepository.getTopArtists(ARTIST_LIMIT).getOrNull()?.let { artists ->
                     _uiState.update { it.copy(artists = artists) }
                 }
+            }
+        }
+        if (state.fullSongs.isEmpty() && fullSongsJob?.isActive != true) {
+            fullSongsJob = viewModelScope.launch {
+                musicRepository.getFullSongs().getOrNull()?.let { songs -> _uiState.update { it.copy(fullSongs = songs) } }
             }
         }
         if (state.communityChart == null && communityJob?.isActive != true) {
@@ -167,8 +174,12 @@ class DiscoverViewModel @Inject constructor(
     }
 
     /** Plays the chart from the tapped song; tapping the loaded song pauses or resumes it. */
-    fun onTopSongClick(index: Int) {
-        val songs = _uiState.value.topSongs
+    fun onTopSongClick(index: Int) = playOrToggle(_uiState.value.topSongs, index)
+
+    /** Plays the full songs from the tapped one; they continue by themselves. */
+    fun onFullSongClick(index: Int) = playOrToggle(_uiState.value.fullSongs, index)
+
+    private fun playOrToggle(songs: List<Song>, index: Int) {
         val song = songs.getOrNull(index) ?: return
         if (song.id == playbackController.state.value.song?.id) playbackController.togglePlayPause() else playbackController.play(songs, index)
     }

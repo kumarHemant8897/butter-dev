@@ -11,6 +11,7 @@ import com.yourcompany.musicsocial.core.domain.result.getOrNull
 import com.yourcompany.musicsocial.core.domain.model.ChartGenre
 import com.yourcompany.musicsocial.data.music.datasource.ArtistDto
 import com.yourcompany.musicsocial.data.music.datasource.ArtistInfoDto
+import com.yourcompany.musicsocial.data.music.datasource.FullSongDataSource
 import com.yourcompany.musicsocial.data.music.datasource.MixRemoteDataSource
 import com.yourcompany.musicsocial.data.music.datasource.MusicRemoteDataSource
 import com.yourcompany.musicsocial.data.music.datasource.SongArtistDto
@@ -22,6 +23,7 @@ import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
@@ -40,7 +42,31 @@ class MusicRepositoryImplTest {
     private val songDao = mockk<SongDao>(relaxUnitFun = true)
     private val logger = mockk<AppLogger>(relaxed = true)
     private val mixRemote = mockk<MixRemoteDataSource>()
-    private val repository = MusicRepositoryImpl(remote, mixRemote, songDao, clock, logger)
+    private val fullSongRemote = mockk<FullSongDataSource>()
+    private val repository = MusicRepositoryImpl(remote, mixRemote, fullSongRemote, songDao, clock, logger)
+
+    @Test
+    fun `full songs are kept for a while and an older list beats an error`() = runTest {
+        coEvery { fullSongRemote.getSongs() } returns AppResult.Success(listOf(remoteSong("audius:1").copy(catalogProvider = "audius", catalogExternalId = "1")))
+
+        val song = repository.getFullSongs().getOrNull()!!.single()
+        repository.getFullSongs()
+
+        assertTrue(song.isFullLength)
+        coVerify(exactly = 1) { fullSongRemote.getSongs() }
+
+        time = now.plus(MusicRepositoryImpl.CHART_TTL).plusSeconds(1)
+        coEvery { fullSongRemote.getSongs() } returns AppResult.Failure(AppError.Network.Unavailable)
+        assertEquals(listOf("audius:1"), repository.getFullSongs().getOrNull()?.map { it.id })
+    }
+
+    @Test
+    fun `audio of a full song comes from Audius and never from the preview catalogue`() = runTest {
+        coEvery { fullSongRemote.getStreamUrl("audius:1") } returns AppResult.Success("https://api.audius.co/v1/tracks/1/stream")
+
+        assertEquals("https://api.audius.co/v1/tracks/1/stream", repository.getPreviewUrl("audius:1").getOrNull())
+        coVerify(exactly = 0) { remote.getPreviewUrl(any()) }
+    }
 
     @Test
     fun `fresh cache hit is returned without a network request`() = runTest {

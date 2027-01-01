@@ -44,6 +44,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yourcompany.musicsocial.core.ui.preview.previewString
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.designsystem.component.Artwork
 import com.yourcompany.musicsocial.core.designsystem.component.ArtworkTint
 import com.yourcompany.musicsocial.core.designsystem.component.ButtonSize
@@ -71,6 +73,8 @@ import com.yourcompany.musicsocial.core.domain.playback.RepeatMode
 import com.yourcompany.musicsocial.core.ui.error.toErrorCopy
 import com.yourcompany.musicsocial.core.ui.format.formatDuration
 import com.yourcompany.musicsocial.core.designsystem.component.RowAction
+import com.yourcompany.musicsocial.core.domain.link.AUDIUS_LICENSE_URL
+import com.yourcompany.musicsocial.core.domain.link.audiusUrl
 import com.yourcompany.musicsocial.core.designsystem.component.SongRow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
@@ -201,12 +205,13 @@ internal fun PlayerScreen(
     library: PlayerLibraryState = PlayerLibraryState(),
     similar: SimilarUi = SimilarUi.Hidden,
 ) {
+    val previews = LocalPreviewsEnabled.current
     val song = state.song
     if (song == null) {
         EmptyState(
             icon = AppIcons.Player,
-            title = stringResource(R.string.player_idle_title),
-            message = stringResource(R.string.player_idle_message),
+            title = previewString(R.string.player_idle_title, R.string.player_idle_title_no_preview),
+            message = previewString(R.string.player_idle_message, R.string.player_idle_message_no_preview),
             modifier = modifier.padding(contentPadding),
         )
         return
@@ -222,7 +227,7 @@ internal fun PlayerScreen(
             .padding(horizontal = Spacing.screenHorizontal),
     ) {
         Column(Modifier.fillMaxWidth().padding(vertical = Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.player_eyebrow).uppercase(), style = MaterialTheme.typography.labelSmall, color = secondary)
+            Text(previewString(R.string.player_eyebrow, R.string.player_eyebrow_no_preview).uppercase(), style = MaterialTheme.typography.labelSmall, color = secondary)
             song.albumTitle?.let {
                 Text(it, style = MaterialTheme.typography.titleSmall, maxLines = 1, textAlign = TextAlign.Center)
             }
@@ -242,7 +247,9 @@ internal fun PlayerScreen(
                 Spacer(Modifier.height(Spacing.xs))
                 Text(song.artistNames, style = MaterialTheme.typography.bodyLarge, color = secondary, maxLines = 2)
             }
-            IconButton(onClick = actions.onAddToPlaylist, modifier = Modifier.size(Dimens.minTouchTarget)) {
+            // Test version: full songs only play. Liking, playlists and sharing would put them in front of
+            // people whose app cannot play them yet.
+            if (!song.isFullLength) IconButton(onClick = actions.onAddToPlaylist, modifier = Modifier.size(Dimens.minTouchTarget)) {
                 Icon(
                     painterResource(AppIcons.Queue),
                     contentDescription = stringResource(R.string.player_add_to_playlist),
@@ -250,13 +257,13 @@ internal fun PlayerScreen(
                     modifier = Modifier.size(24.dp),
                 )
             }
-            LibraryButton(
+            if (!song.isFullLength) LibraryButton(
                 icon = AppIcons.Plus,
                 label = stringResource(if (library.isSaved) R.string.player_unsave else R.string.player_save),
                 active = library.isSaved,
                 onClick = actions.onToggleSave,
             )
-            LibraryButton(
+            if (!song.isFullLength) LibraryButton(
                 icon = AppIcons.Favorite,
                 label = stringResource(if (library.isLiked) R.string.player_unlike else R.string.player_like),
                 active = library.isLiked,
@@ -282,39 +289,45 @@ internal fun PlayerScreen(
         }
         Spacer(Modifier.height(Spacing.xl))
 
-        SeekBar(
-            progress = state.progress,
-            onSeek = actions.onSeek,
-            contentDescription = stringResource(R.string.player_progress),
-            enabled = !state.isLoading,
-        )
-        Spacer(Modifier.height(Spacing.sm))
-        Row(Modifier.fillMaxWidth()) {
-            Text(formatDuration(state.positionMs), style = MaterialTheme.typography.labelMedium, color = secondary)
-            Spacer(Modifier.weight(1f))
-            Text(formatDuration(state.durationMs), style = MaterialTheme.typography.labelMedium, color = secondary)
-        }
-        Spacer(Modifier.height(Spacing.lg))
+        if (previews) {
+            SeekBar(
+                progress = state.progress,
+                onSeek = actions.onSeek,
+                contentDescription = stringResource(if (song.isFullLength) R.string.player_progress_full else R.string.player_progress),
+                enabled = !state.isLoading,
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            Row(Modifier.fillMaxWidth()) {
+                Text(formatDuration(state.positionMs), style = MaterialTheme.typography.labelMedium, color = secondary)
+                Spacer(Modifier.weight(1f))
+                Text(formatDuration(state.durationMs), style = MaterialTheme.typography.labelMedium, color = secondary)
+            }
+            Spacer(Modifier.height(Spacing.lg))
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            ToggleIcon(AppIcons.Shuffle, stringResource(R.string.player_shuffle), state.shuffle, actions.onToggleShuffle)
-            ControlIcon(AppIcons.SkipPrevious, stringResource(R.string.player_previous), actions.onPrevious)
-            PlayPauseButton(state, actions.onTogglePlay)
-            ControlIcon(AppIcons.SkipNext, stringResource(R.string.player_next), actions.onNext, enabled = state.hasNext)
-            ToggleIcon(AppIcons.Repeat, stringResource(R.string.player_repeat), state.repeatMode != RepeatMode.OFF, actions.onCycleRepeat, badge = if (state.repeatMode == RepeatMode.ONE) "1" else null)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                ToggleIcon(AppIcons.Shuffle, stringResource(R.string.player_shuffle), state.shuffle, actions.onToggleShuffle)
+                ControlIcon(AppIcons.SkipPrevious, stringResource(R.string.player_previous), actions.onPrevious)
+                PlayPauseButton(state, actions.onTogglePlay)
+                ControlIcon(AppIcons.SkipNext, stringResource(R.string.player_next), actions.onNext, enabled = state.hasNext)
+                ToggleIcon(AppIcons.Repeat, stringResource(R.string.player_repeat), state.repeatMode != RepeatMode.OFF, actions.onCycleRepeat, badge = if (state.repeatMode == RepeatMode.ONE) "1" else null)
+            }
+            Spacer(Modifier.height(Spacing.lg))
         }
-        Spacer(Modifier.height(Spacing.lg))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(AppIcons.Headphones), null, tint = ButterTheme.colors.live, modifier = Modifier.size(Dimens.iconSmall))
-            Spacer(Modifier.width(Spacing.sm))
-            Text(
-                stringResource(R.string.player_preview_notice),
-                style = MaterialTheme.typography.labelMedium,
-                color = ButterTheme.colors.live,
-                modifier = Modifier.weight(1f),
-            )
-            SecondaryButton(
+            if (previews) {
+                Icon(painterResource(AppIcons.Headphones), null, tint = ButterTheme.colors.live, modifier = Modifier.size(Dimens.iconSmall))
+                Spacer(Modifier.width(Spacing.sm))
+                Text(
+                    stringResource(if (song.isFullLength) R.string.player_full_notice else R.string.player_preview_notice),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ButterTheme.colors.live,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (!song.isFullLength) SecondaryButton(
                 text = stringResource(R.string.player_share_short),
                 onClick = actions.onShare,
                 leadingIcon = AppIcons.Share,
@@ -323,8 +336,10 @@ internal fun PlayerScreen(
             )
         }
 
-        Spacer(Modifier.height(Spacing.md))
-        DailySongRow(library.isSongOfTheDay, actions.onToggleDailySong)
+        if (!song.isFullLength) {
+            Spacer(Modifier.height(Spacing.md))
+            DailySongRow(library.isSongOfTheDay, actions.onToggleDailySong)
+        }
 
         state.error?.let { error ->
             Spacer(Modifier.height(Spacing.md))
@@ -337,7 +352,7 @@ internal fun PlayerScreen(
         }
 
         Spacer(Modifier.height(Spacing.lg))
-        FullSongCard(song, actions.onOpenUrl)
+        if (song.isFullLength) AudiusCard(song, actions.onOpenUrl) else FullSongCard(song, actions.onOpenUrl)
 
         SimilarSection(similar, actions)
         Spacer(Modifier.height(Spacing.xl))
@@ -375,7 +390,7 @@ private fun SimilarSection(similar: SimilarUi, actions: PlayerActions) {
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        if (similar is SimilarUi.Content && similar.similar.songs.isNotEmpty()) {
+        if (LocalPreviewsEnabled.current && similar is SimilarUi.Content && similar.similar.songs.isNotEmpty()) {
             SecondaryButton(
                 text = stringResource(R.string.player_similar_play_all),
                 onClick = actions.onPlayAllSimilar,
@@ -427,7 +442,7 @@ private fun SimilarSection(similar: SimilarUi, actions: PlayerActions) {
                             contentDescription = stringResource(R.string.player_similar_play, item.title),
                             tint = MaterialTheme.colorScheme.primary,
                             onClick = { actions.onSimilarSongClick(index) },
-                        ),
+                        ).takeIf { LocalPreviewsEnabled.current },
                         // Apple's terms: a link to the song in Apple Music next to every preview.
                         secondaryAction = item.externalUrl?.let { url ->
                             RowAction(AppIcons.ArrowUpRight, stringResource(R.string.player_similar_open, item.title), onClick = { actions.onOpenUrl(url) })
@@ -460,9 +475,9 @@ private fun FullSongCard(song: Song, onOpenUrl: (String) -> Unit) {
             .padding(Spacing.lg),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Text(stringResource(R.string.player_full_song_title), style = MaterialTheme.typography.titleSmall)
+        Text(previewString(R.string.player_full_song_title, R.string.player_full_song_title_no_preview), style = MaterialTheme.typography.titleSmall)
         Text(
-            stringResource(R.string.player_credit),
+            previewString(R.string.player_credit, R.string.player_credit_no_preview),
             style = MaterialTheme.typography.labelMedium,
             color = ButterTheme.colors.textSecondary,
         )
@@ -473,6 +488,38 @@ private fun FullSongCard(song: Song, onOpenUrl: (String) -> Unit) {
                 leadingIcon = AppIcons.ArrowUpRight,
                 size = ButtonSize.Compact,
             )
+        }
+    }
+}
+
+/** What the Audius licence asks for next to the song: the artist, the rights, the licence and a link. */
+@Composable
+private fun AudiusCard(song: Song, onOpenUrl: (String) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(AppShapes.Card)
+            .background(ButterTheme.colors.surfaceSecondary)
+            .border(1.dp, ButterTheme.colors.divider, AppShapes.Card)
+            .padding(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Text(stringResource(R.string.player_audius_title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(R.string.player_audius_credit, song.artistNames),
+            style = MaterialTheme.typography.labelMedium,
+            color = ButterTheme.colors.textSecondary,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            song.audiusUrl?.let { url ->
+                SecondaryButton(
+                    text = stringResource(R.string.player_open_audius),
+                    onClick = { onOpenUrl(url) },
+                    leadingIcon = AppIcons.ArrowUpRight,
+                    size = ButtonSize.Compact,
+                )
+            }
+            SecondaryButton(stringResource(R.string.player_audius_license), onClick = { onOpenUrl(AUDIUS_LICENSE_URL) }, size = ButtonSize.Compact)
         }
     }
 }

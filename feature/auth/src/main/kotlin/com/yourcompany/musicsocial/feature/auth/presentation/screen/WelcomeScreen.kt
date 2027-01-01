@@ -25,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.designsystem.component.PrimaryButton
 import com.yourcompany.musicsocial.core.designsystem.component.ScreenTitle
 import com.yourcompany.musicsocial.core.designsystem.icon.AppIcons
@@ -38,7 +39,7 @@ fun WelcomeScreen(onFindFriends: () -> Unit, onExplore: () -> Unit) {
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState())) {
         ScreenTitle(eyebrow = stringResource(R.string.welcome_eyebrow), title = stringResource(R.string.welcome_title))
         Column(Modifier.padding(horizontal = Spacing.screenHorizontal), verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
-            Point(AppIcons.Headphones, R.string.welcome_listen_title, R.string.welcome_listen)
+            Point(AppIcons.Headphones, R.string.welcome_listen_title, if (LocalPreviewsEnabled.current) R.string.welcome_listen else R.string.welcome_listen_no_preview)
             Point(AppIcons.Profile, R.string.welcome_follow_title, R.string.welcome_follow)
             Point(AppIcons.Message, R.string.welcome_share_title, R.string.welcome_share)
             Spacer(Modifier.height(Spacing.sm))

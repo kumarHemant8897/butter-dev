@@ -5,6 +5,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.yourcompany.musicsocial.core.ui.preview.previewString
+import com.yourcompany.musicsocial.core.ui.preview.LocalPreviewsEnabled
 import com.yourcompany.musicsocial.core.ui.component.EditPlaylistDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,7 +177,7 @@ internal fun SongListScreen(
                 if (content.songs.isEmpty()) {
                     item(key = "empty") {
                         Text(
-                            stringResource(if (state.type == SongListType.PLAYLIST) R.string.music_playlist_empty else R.string.music_empty),
+                            if (state.type == SongListType.PLAYLIST) previewString(R.string.music_playlist_empty, R.string.music_playlist_empty_no_preview) else stringResource(R.string.music_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = ButterTheme.colors.textSecondary,
                             modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.xl),
@@ -187,7 +189,7 @@ internal fun SongListScreen(
                 }
                 item(key = "credit") {
                     Text(
-                        stringResource(R.string.music_preview_credit),
+                        previewString(R.string.music_preview_credit, R.string.music_apple_credit),
                         style = MaterialTheme.typography.labelMedium,
                         color = ButterTheme.colors.textSecondary,
                         modifier = Modifier.padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.lg),
@@ -239,7 +241,7 @@ private fun Header(state: SongListUiState, actions: SongListActions) {
             Spacer(Modifier.height(Spacing.xs))
             Text(details, style = MaterialTheme.typography.labelMedium, color = ButterTheme.colors.textSecondary)
         }
-        if (songCount > 0) {
+        if (songCount > 0 && LocalPreviewsEnabled.current) {
             Spacer(Modifier.height(Spacing.lg))
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 PrimaryButton(stringResource(R.string.music_play_all), onClick = actions.onPlayAll, leadingIcon = AppIcons.Play)
@@ -286,7 +288,7 @@ private fun SongListRow(song: Song, index: Int, state: SongListUiState, actions:
                     contentDescription = stringResource(if (isPlaying) R.string.music_pause else R.string.music_play, song.title),
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = { actions.onSongClick(index) },
-                )
+                ).takeIf { LocalPreviewsEnabled.current }
             },
             // Apple's terms require a link to the song in Apple Music next to every preview.
             secondaryAction = song.externalUrl?.let { url ->

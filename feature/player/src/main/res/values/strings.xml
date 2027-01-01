@@ -44,4 +44,16 @@
     <string name="player_similar_play_all">Play all</string>
     <string name="player_similar_play">Play a preview of %1$s</string>
     <string name="player_similar_open">Open %1$s in Apple Music</string>
+    <string name="player_full_notice">Full song</string>
+    <string name="player_progress_full">Song position</string>
+    <string name="player_audius_title">Streaming from Audius</string>
+    <string name="player_audius_credit">Shared by %1$s. © its rights holders. Streamed under the Audius Open Music License.</string>
+    <string name="player_open_audius">Open on Audius</string>
+    <string name="player_audius_license">Licence</string>
+    <!-- Builds without previews (PREVIEWS_ENABLED=false) -->
+    <string name="player_eyebrow_no_preview">Song</string>
+    <string name="player_idle_title_no_preview">No song chosen yet</string>
+    <string name="player_idle_message_no_preview">Find a song in Discover and tap it. You can like, save and share it here.</string>
+    <string name="player_full_song_title_no_preview">Listen to this song</string>
+    <string name="player_credit_no_preview">Song details and artwork come from Apple Music.</string>
 </resources>
